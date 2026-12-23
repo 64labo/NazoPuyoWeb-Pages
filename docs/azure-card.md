@@ -50,9 +50,9 @@ curl -o preview.png http://localhost:7071/i/v2.AAUEAwGhIQQgEgQgBAJABEABQAEAAaP1.
 
 [Microsoft Learn: Flex Consumption](https://learn.microsoft.com/azure/azure-functions/flex-consumption-how-to)
 と [料金](https://azure.microsoft.com/pricing/details/functions/) を確認する。Linux の
-.NET 10 isolated では Flex Consumption を使用する。常時起動は0、まず512 MB、
-利用可能な最小の最大インスタンス数を設定し、専用の小さな Standard_LRS
-ストレージを使う。ストレージはランタイムとデプロイパッケージ用で、問題DBではない。
+.NET 10 isolated では Flex Consumption を使用できる。無料試用版では Flex を
+選択できない場合があるため、Windows 従量課金の .NET 10 isolated を利用できる。
+常時起動なし、低い最大インスタンス数、専用 Standard_LRS ストレージを使う。ストレージはランタイムとデプロイパッケージ用で、問題DBではない。
 無料枠はサブスクリプションで共有され、ストレージ、転送、監視ログは別料金になり得る。
 予算アラートは強制停止ではない。公開HTTPには第三者からのアクセスがあるため、
 本番で実行数・転送量と請求額を監視し、必要ならリソースを停止する。
@@ -60,7 +60,8 @@ curl -o preview.png http://localhost:7071/i/v2.AAUEAwGhIQQgEgQgBAJABEABQAEAAaP1.
 1. Azure CLI の `az account show` で承認済みのサブスクリプションを確認。
    `az functionapp list-flexconsumption-locations` と
    `az functionapp list-flexconsumption-runtimes --location REGION --runtime dotnet-isolated`
-   でリージョンと10.0の対応を確認する。
+   でリージョンと10.0の対応を確認する。Windows 従量課金では
+   `az functionapp list-runtimes --os windows` を使用する。
 2. 承認された専用リソースグループ・ストレージ・Function Appを用意して
    HTTPS限定、常時起動0、低い最大インスタンス数、必要最小限のログを構成する。
    既存アプリへ上書きデプロイしない。ストレージのコンテナを公開しない。
@@ -82,3 +83,13 @@ curl -o preview.png http://localhost:7071/i/v2.AAUEAwGhIQQgEgQgBAJABEABQAEAAaP1.
 同一のHTTPSベースからのみOGP URLを組み立て、問題による外部通信・任意リダイレクト、
 ユーザー指定フォントなどを行わない。一般的な匿名公開HTTPサービスとして
 アクセス急増・不正利用の費用リスクは残る。
+
+## 今回の公開構成
+
+- 本番カード入口: `https://nazopuyo-card-64labo.azurewebsites.net/`
+- 東日本、Windows 従量課金、.NET 10 isolated、最大1インスタンス。
+- 専用 Standard_LRS 1個。ホストストレージは専用のユーザー割当マネージドID
+  （Storage Blob Data Owner、対象ストレージのみ）。Windows 従量課金の
+  Azure Files の接続情報は Azure の保護されたアプリ設定で管理する。
+- HTTPS限定、FTP・SCM基本認証無効、Entra認証でZIPを配置。
+- Application Insights と継続的デプロイは無効。無料試用版の制限は維持する。

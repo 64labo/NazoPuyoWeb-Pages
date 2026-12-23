@@ -130,6 +130,29 @@ window.nazoPlayer = {
         if (b.top < a.top) list.scrollTop -= a.top - b.top;
         else if (b.bottom > a.bottom) list.scrollTop += b.bottom - a.bottom;
     },
+    async cardShareUrl(fragment) {
+        // The public base is set by the site's deployment config, never by
+        // an imported puzzle or a query parameter.
+        try {
+            if (!/^#p=v2\.[A-Za-z0-9_-]+$/.test(fragment)) return null;
+            const response = await fetch(new URL("card-config.json", document.baseURI), {
+                cache: "no-store", credentials: "same-origin", redirect: "error", signal: AbortSignal.timeout(2000)
+            });
+            if (!response.ok) return null;
+            const raw = await response.text();
+            if (raw.length > 2048) return null;
+            const config = JSON.parse(raw);
+            if (typeof config.publicBaseUrl !== "string" || !config.publicBaseUrl) return null;
+            const base = new URL(config.publicBaseUrl);
+            const local = ["localhost", "127.0.0.1", "[::1]"];
+            if (base.protocol !== "https:" && !(base.protocol === "http:" && local.includes(base.hostname) && local.includes(location.hostname))) return null;
+            if (base.username || base.password || base.search || base.hash || !base.pathname.endsWith("/")) return null;
+            return new URL("p/" + fragment.slice(3), base).href;
+        } catch { return null; }
+    },
+    async copyText(text) {
+        try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+    },
     async share(fragment) {
         const url = new URL(document.baseURI);
         url.hash = fragment;
