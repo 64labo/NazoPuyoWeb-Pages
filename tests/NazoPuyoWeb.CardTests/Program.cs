@@ -38,6 +38,8 @@ foreach(var (name,p) in cases)
     Assert(card.Status==200&&card.ContentType=="text/html; charset=utf-8","card 200");
     string html=Encoding.UTF8.GetString(card.Body);
     Assert(html.Contains("summary_large_image")&&html.Contains(WebUtility.HtmlEncode(GoalPresentation.Text(p))),"goal/X markup");
+    Assert(!html.Contains("Studio")&&!html.Contains("og:site_name"),"no branding in metadata");
+    Assert(html.Contains(".png?v=2"),"new cache key");
     Assert(html.Contains("https://preview.example.test/i/"+token+".png")&&html.Contains("https://preview.example.test/p/"+token),"canonical");
     Assert(html.Contains("https://play.example.test/studio/#p="+token)&&html.Contains("id=\"play\""),"play fallback");
     Assert(!html.Contains("http-equiv=\"refresh\"")&&card.Headers.ContainsKey("Content-Security-Policy"),"HTML not crawler redirect");
@@ -49,6 +51,7 @@ foreach(var (name,p) in cases)
     Assert(service.Handle(token,false,card.Headers["ETag"]).Status==304,"conditional card");
     var altered=new CardService("https://other.example.test/","https://play.example.test/studio/");
     Assert(altered.Handle(token,false,card.Headers["ETag"]).Status==200,"config-sensitive ETag");
+    AssertSafeZone(image.Body);
     File.WriteAllBytes(Path.Combine(outDir,name+".png"),image.Body);
     passed++;
 }
@@ -66,3 +69,22 @@ foreach(string invalid in new[]{"http://evil.test/","https://user@evil.test/","h
 }
 Console.WriteLine($"{passed} card / guard cases, {cases.Count} PNGs, {watch.Elapsed.TotalSeconds:F2}s total");
 static void Assert(bool b,string m){if(!b)throw new Exception(m);}
+
+static void AssertSafeZone(byte[] png)
+{
+    using var data=new MemoryStream();
+    for(int i=8;i<png.Length;){
+        int n=BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(i));
+        if(png.AsSpan(i+4,4).SequenceEqual("IDAT"u8))data.Write(png,i+8,n);
+        i+=n+12;
+    }
+    data.Position=0;
+    using var zip=new System.IO.Compression.ZLibStream(data,System.IO.Compression.CompressionMode.Decompress);
+    var row=new byte[1200*3+1];
+    for(int y=0;y<600;y++){
+        zip.ReadExactly(row);
+        Assert(row[0]==0,"filter");
+        if(y<500||y>=558)continue;
+        for(int x=48;x<1152;x++)Assert(row[1+3*x]==255&&row[2+3*x]==255&&row[3+3*x]==255,"safe zone must be blank");
+    }
+}

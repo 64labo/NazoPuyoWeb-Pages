@@ -56,7 +56,7 @@ else
             </label>
             <div class="row numeric">
                 <label>目標値<input id="goal-target" type="number" min="@(spec.Route==3&&spec.Code!=2?1:0)" max="@(spec.Route==3?19:63)" value="@spec.Target" @onchange="e=>Change(spec with {Target=Int(e)})" disabled="@(playing||busy||spec.Code==2)" /></label>
-                <label>消去連結数<input type="number" min="1" max="@(spec.Route==1?63:72)" value="@spec.GroupSize" @onchange="e=>Change(spec with {GroupSize=Int(e)})" disabled="@(playing||busy||spec.Route is 2 or 3)" /></label>
+                @if(spec.GroupSize!=4){<label>消去連結数（取込値）<input readonly value="@spec.GroupSize" /></label>}
             </div>
             <div class="row actions">
                 <button @onclick="Share" disabled="@busy">共有URL作成</button>
@@ -66,7 +66,7 @@ else
             @if (cardShare is not null)
             {
                 <label>X向け画像付きURL<input id="card-share-url" readonly value="@cardShare" onfocus="this.select()" /></label>
-                <button @onclick="CopyCardShare">画像付きURLをコピー</button>
+                <div class="row"><button @onclick="CopyCardShare">画像付きURLをコピー</button><a class="x-share" href="@("https://twitter.com/intent/tweet?url="+Uri.EscapeDataString(cardShare))" target="_blank" rel="noopener noreferrer">Xに投稿</a></div>
                 <p class="small">SNSで問題画像を表示するためのURLです。通常の共有URLも引き続き使えます。</p>
             }
         </section>
