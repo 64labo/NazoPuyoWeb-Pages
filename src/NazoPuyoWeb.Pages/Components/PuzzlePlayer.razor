@@ -72,7 +72,7 @@ else
         </section>
         }
         <section id="play-panel" class="panel play">
-            <div class="board-head"><h2>@(playing?"プレイ":"盤面編集")</h2><span class="badge">@RulePresentation.Drops[RulePresentation.Drop(spec)] / @RulePresentation.Boards[RulePresentation.Board(spec)]</span></div>
+            <div class="board-head"><h2>@(playing?"プレイ":"盤面編集")</h2><div class="board-head-actions"><span class="badge">@RulePresentation.Drops[RulePresentation.Drop(spec)] / @RulePresentation.Boards[RulePresentation.Board(spec)]</span><button id="operation-help-open" type="button" class="compact help-button" @onclick="OpenHelp" disabled="@busy" aria-haspopup="dialog">操作方法</button></div></div>
             <div class="goal-display"><span>クリア条件</span><strong>@GoalText</strong></div>
             <div class="board-layout @(playing?"play-mode":"edit-mode")">
                 <div class="board-stage">
@@ -218,6 +218,56 @@ else
             </div>
         </section>
     </div>
+    <dialog @ref="helpDialog" class="operation-help" aria-labelledby="operation-help-title">
+        <div class="help-heading">
+            <h2 id="operation-help-title">@(playing?"プレイ画面の操作方法":"編集画面の操作方法")</h2>
+            <button type="button" class="compact" @onclick="CloseHelp" autofocus>閉じる</button>
+        </div>
+        @if(playing)
+        {
+            <h3>パソコンのキー操作</h3>
+            <dl class="help-keys">
+                <dt>← / →</dt><dd>組ぷよを左右に移動</dd>
+                <dt>↑ / X</dt><dd>右回転</dd>
+                <dt>Z</dt><dd>左回転</dd>
+                <dt>↓ / Space</dt><dd>設置・特殊操作の実行（逐次実行中は次の動作）</dd>
+            </dl>
+            <h3>マウス・スマートフォン</h3>
+            <ul>
+                <li>盤面の列や上の操作スペースの空きマスをクリック／タップすると列を選べます。</li>
+                <li>上の組ぷよや落下予定のゴーストをクリック／タップすると右回転します。「軸」は軸ぷよの印です。</li>
+                <li>組ぷよまたはゴーストから下へスワイプすると設置できます。おじゃま投入のゴーストも下スワイプで実行できます。</li>
+                <li>盤面下の移動・回転ボタン、「設置」も使えます。大回転・クロス回転などは「操作を実行」を押します。</li>
+            </ul>
+            <h3>進み方・履歴</h3>
+            <ul>
+                <li>速度を「逐次実行」にすると、消去・落下などを「次の動作」で進められます。処理途中の取り消しもできます。</li>
+                <li>「なめらか落下」で落下の表示を切り替えます。「1手戻る」「1手進む」「最初から」で履歴を確認できます。</li>
+                <li>右側のぷよ譜には今の手と、以前の配置記録が表示されます。「編集へ」で問題を編集できます。</li>
+            </ul>
+        }
+        else
+        {
+            <h3>盤面を作る</h3>
+            <ul>
+                <li>盤面の上のパレットから色やおじゃま・壁・固ぷよ・鉄ぷよを選び、マスをクリック／タップして配置します。</li>
+                <li>空マスを選ぶか、パソコンではマスを右クリックすると消せます。「整地」で落下処理、「盤面クリア」で全マスを空にします。</li>
+                <li>問題設定から落下ぷよルール、盤面ルール、クリア条件や目標値を変更できます。</li>
+            </ul>
+            <h3>操作列を作る</h3>
+            <ul>
+                <li>盤面右側で操作の種類を選びます。組ぷよは色を選択し、組ぷよの枠をクリック／タップして配色します。</li>
+                <li>おじゃまは列ごとの数を入力します。「回転」（大回転）・「クロス回転」も追加できます。</li>
+                <li>「操作を追加」で末尾に追加。既存の操作を選び「変更を反映」で編集、矢印で順序変更、×で削除できます。</li>
+            </ul>
+            <h3>読み込み・プレイ・共有</h3>
+            <ul>
+                <li>IPS、Pon!通、ぷよパーク、なぞぷよらぼの共有URLや画像付きURLを「問題URL」に貼って「読み込む」を押します。</li>
+                <li>「プレイ開始」または「この盤面でプレイ」で試せます。</li>
+                <li>「共有URL作成」で問題をURLにできます。画像付きURLのコピーや「Xに投稿」も使えます。</li>
+            </ul>
+        }
+    </dialog>
 </main>
 }
 
@@ -233,7 +283,9 @@ else
     int[]?[] moves=[];
     int[]? preview;
     int previewRevision, rulesRevision, queueFocusIndex=-1;
-    ElementReference boardElement;
+    ElementReference boardElement,helpDialog;
+    async Task OpenHelp()=>await JS.InvokeVoidAsync("nazoPlayer.openHelp",helpDialog,playing);
+    async Task CloseHelp()=>await JS.InvokeVoidAsync("nazoPlayer.closeHelp",helpDialog);
     EngineResult? manualResult;int[]? manualMove;
     List<(int[] Board,string Label)> manualFrames=[];int manualNext;
     int animationSpeed=2; bool smoothFall=true;

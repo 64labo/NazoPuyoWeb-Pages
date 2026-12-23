@@ -166,3 +166,17 @@
 .board .ghost-axis{outline:2px solid #2a5268}
 .axis-ghost-mark{position:absolute;z-index:3;inset:0;display:grid;place-items:center;pointer-events:none;
     font-weight:800;font-size:clamp(10px,1.5vw,15px);color:#244c60;text-shadow:0 0 2px white,0 0 3px white}
+
+/* Operation help is a native modal, so the background board is inert. */
+.board-head-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.help-button{white-space:nowrap}
+.operation-help{width:min(590px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:14px;color:#193449;background:white;padding:18px 20px;box-shadow:0 12px 40px #19344940}
+.operation-help::backdrop{background:#19344980}
+.help-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:-18px;background:white;padding:10px 0;border-bottom:1px solid var(--line)}
+.help-heading h2{margin:0}
+.operation-help h3{font-size:1rem;margin:16px 0 6px}
+.operation-help ul{padding-left:1.25rem;margin:6px 0}
+.operation-help li{margin:6px 0;line-height:1.5}
+.help-keys{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 12px;margin:6px 0}
+.help-keys dt{font-weight:700;color:var(--accent)}
+.help-keys dd{margin:0}

@@ -79,6 +79,20 @@ window.nazoPlayer = {
         return JSON.parse(text);
     },
     focusPlay() { document.getElementById("play-panel")?.scrollIntoView({block:"start"}); document.querySelector("#play-panel .board")?.focus({preventScroll:true}); },
+    openHelp(dialog, playing) {
+        if (!dialog || dialog.open) return;
+        const opener = document.activeElement;
+        // Native modal makes the rest of the page inert, including touch and
+        // keyboard input. Clear any pending gesture before entering it.
+        spawnGesture = null;
+        suppressSpawnClick = false;
+        dialog.addEventListener("close", () => {
+            const target = playing ? document.querySelector("#play-panel .board") : opener;
+            target?.focus({preventScroll:true});
+        }, {once:true});
+        dialog.showModal();
+    },
+    closeHelp(dialog) { if (dialog?.open) dialog.close(); },
     async animatePuyos(motion, duration, fromSpawn=false, waterEntry=false, stageShift=0) {
         const board = document.querySelector(".board.playing");
         if (!board || !duration || typeof Element.prototype.animate !== "function") return;
