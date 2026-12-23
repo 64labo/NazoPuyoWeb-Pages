@@ -63,6 +63,12 @@ else
                 <button class="primary" @onclick="Start" disabled="@(busy||playing)">プレイ開始</button>
             </div>
             @if (share is not null){<label>共有URL<input readonly value="@share" onfocus="this.select()" /></label>}
+            @if (cardShare is not null)
+            {
+                <label>X向け画像付きURL<input id="card-share-url" readonly value="@cardShare" onfocus="this.select()" /></label>
+                <button @onclick="CopyCardShare">画像付きURLをコピー</button>
+                <p class="small">SNSで問題画像を表示するためのURLです。通常の共有URLも引き続き使えます。</p>
+            }
         </section>
         }
         <section id="play-panel" class="panel play">
@@ -218,7 +224,7 @@ else
 @code {
     PuzzleSpec spec=PuzzleSpec.New(4);
     string input="",status="盤面のぷよを選んで配置してください。";
-    string? share,ruleNotice;
+    string? share,cardShare,ruleNotice;
     bool playing,busy,won,dead,openShared,focusShared;
     int palette=1,index,selectedColumn=2,selectedDirection,lastChains,mask;
     uint count;
@@ -236,24 +242,17 @@ else
     PlayerEngine Engine=>new(JS);
     int[] ShownBoard=>playing?board:spec.Board;
     static int Int(ChangeEventArgs e)=>int.TryParse(e.Value?.ToString(),out int n)?n:0;
-    static readonly string[] Selectors=["全体","赤","緑","青","黄","紫","おじゃま","全色"];
-    static readonly Dictionary<int,string> ConditionNames=new(){
-        [2]="全消し",[10]="累計色数ちょうど",[11]="累計色数以上",[12]="累計個数ちょうど",[13]="累計個数以上",
-        [30]="連鎖ちょうど",[31]="連鎖以上",[32]="連鎖ちょうど＋全消し",[33]="連鎖以上＋全消し",
-        [40]="同時色数ちょうど",[41]="同時色数以上",[42]="同時個数ちょうど",[43]="同時個数以上",
-        [44]="同時連結塊数ちょうど",[45]="同時連結塊数以上",[52]="個別塊サイズちょうど",[53]="個別塊サイズ以上"};
+    static readonly string[] Selectors=GoalPresentation.Selectors;
+    static readonly IReadOnlyDictionary<int,string> ConditionNames=GoalPresentation.ConditionNames;
     int[] Conditions=>spec.Route==0||spec.Route>=4?PuzzleSpec.IpsCodes:spec.Route==1?[2,30,40]:spec.Route==3?[2,30,31,32,33]:[2];
-    int DisplayCode=>spec.Route==3&&spec.AtLeast?spec.Code+1:spec.Code;
+    int DisplayCode=>GoalPresentation.DisplayCode(spec);
     void SetCondition(int code)
     {
         if(spec.Route!=3){Change(spec with {Code=code});return;}
         bool atLeast=code is 31 or 33;
         Change(spec with {Code=atLeast?code-1:code,AtLeast=atLeast,Selector=code is 30 or 31?0:spec.Selector,Target=code==2?0:Math.Clamp(spec.Target,1,19)});
     }
-    string GoalText=>spec.Route==3
-        ?spec.Code==2?PonClearText:spec.Code==32?$"{spec.Target}連鎖{(spec.AtLeast?"以上":"ちょうど")} ＋ {PonClearText}":$"{spec.Target}連鎖{(spec.AtLeast?"以上":"ちょうど")}"
-        :ConditionNames.TryGetValue(DisplayCode,out var name)?(spec.Code==2?$"{Selectors[spec.Selector]} {name}":$"{name} {spec.Target}（{Selectors[spec.Selector]}）"):"未対応条件";
-    string PonClearText=>spec.Selector==0?"全消し":$"{Selectors[spec.Selector]}ぷよ全消し";
+    string GoalText=>GoalPresentation.Text(spec);
     string DirectionText=>spec.Route is 1 or 5?$"回転 {selectedDirection}":new[]{"上","右","下","左"}[selectedDirection%4];
     bool IsBigFever(string token)=>spec.Route is 1 or 5&&token.Length==4&&token.All(c=>c==token[0]);
     string RecordedPiece(string token,int[]? move)=>move is not null&&IsBigFever(token)?new string(".rgbyp"[move[1]+1],4):token;
@@ -314,7 +313,7 @@ else
     void Change(PuzzleSpec next){
         if(!playing&&!busy){
             if(spec.Route<4&&next.Route>=4)ruleNotice="編集で拡張ルールに切り替わりました。取込元と判定が異なる場合があります。";
-            spec=next;share=null;
+            spec=next;share=null;cardShare=null;
         }
     }
     void SetRules(int drop,int rule){
@@ -346,16 +345,30 @@ else
     void Import()
     {
         if(busy)return;
-        try{var next=PuzzleImport.Import(input);playing=false;spec=next;share=null;ruleNotice=null;status="問題を読み込みました。";}catch(Exception e){status="読込エラー："+e.Message;}
+        try{var next=PuzzleImport.Import(input);playing=false;spec=next;share=null;cardShare=null;ruleNotice=null;status="問題を読み込みました。";}catch(Exception e){status="読込エラー："+e.Message;}
     }
     async Task Share()
     {
-        if(busy)return;busy=true;try{spec.Validate();share=await JS.InvokeAsync<string>("nazoPlayer.share",spec.ShareFragment());status="共有URLを作成しました。";}catch(Exception e){status=e.Message;}finally{busy=false;}
+        if(busy)return;busy=true;
+        try{
+            spec.Validate();var fragment=spec.ShareFragment();
+            share=await JS.InvokeAsync<string>("nazoPlayer.share",fragment);
+            cardShare=await JS.InvokeAsync<string?>("nazoPlayer.cardShareUrl",fragment);
+            status="共有URLを作成しました。";
+        }catch(Exception e){status=e.Message;}finally{busy=false;}
+    }
+    async Task CopyCardShare()
+    {
+        if(cardShare is null)return;
+        try{
+            bool copied=await JS.InvokeAsync<bool>("nazoPlayer.copyText",cardShare);
+            status=copied?"画像付きURLをコピーしました。":"画像付きURL欄からコピーしてください。";
+        }catch(JSException){status="画像付きURL欄からコピーしてください。";}
     }
     async Task Settle()
     {
         if(busy)return;busy=true;
-        try{var check=RulePresentation.Tokens(spec).Length==0?spec with {Operations=PuzzleSpec.New(spec.Route).Operations}:spec;check.Validate(false);var result=await Engine.Run(2,spec,spec.Board,[]);spec=spec with {Board=result.Board};share=null;status="整地しました。";}
+        try{var check=RulePresentation.Tokens(spec).Length==0?spec with {Operations=PuzzleSpec.New(spec.Route).Operations}:spec;check.Validate(false);var result=await Engine.Run(2,spec,spec.Board,[]);spec=spec with {Board=result.Board};share=null;cardShare=null;status="整地しました。";}
         catch(Exception e){status=e.Message;}finally{busy=false;}
     }
     async Task Start()

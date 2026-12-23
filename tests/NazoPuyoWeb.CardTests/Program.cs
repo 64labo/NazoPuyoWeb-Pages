@@ -1,0 +1,68 @@
+using System.Buffers.Binary;
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+using System.Net;
+using NazoPuyoWeb.CardCore;
+using NazoPuyoWeb.Pages.Models;
+
+var service=new CardService("https://preview.example.test/","https://play.example.test/studio/");
+int passed=0;
+string outDir=args[1];Directory.CreateDirectory(outDir);
+var options=new JsonSerializerOptions{PropertyNameCaseInsensitive=true};
+var cases=new List<(string, PuzzleSpec)>();
+using(var doc=JsonDocument.Parse(File.ReadAllBytes(args[0]))){
+    int i=0;
+    foreach(var import in doc.RootElement.GetProperty("imports").EnumerateArray()){
+        cases.Add(($"import-{++i:D3}",JsonSerializer.Deserialize<PuzzleSpec>(import.GetProperty("spec"),options)!));
+    }
+}
+foreach(int route in new[]{4,5,6})foreach(int rule in new[]{0,3}){
+    var p=PuzzleSpec.New(route) with {PonRule=rule,Operations=PuzzleSpec.New(route).Operations+" O:64,0,12,1,0,2 R C W:1"};
+    p.Board[0]=7;p.Board[1]=8;p.Board[2]=9;p.Board[3]=6;p.Board[4]=3;p.Board[5]=3;
+    p.Board[10]=3;p.Board[11]=3;p.Board[72]=5;
+    cases.Add(($"unified-{route}-{rule}",p));
+}
+foreach(int code in PuzzleSpec.IpsCodes)foreach(int selector in new[]{0,7}){
+    var p=PuzzleSpec.New(4) with {Code=code,Selector=selector,Target=63,GroupSize=72};
+    cases.Add(($"goal-{code}-{selector}",p));
+}
+cases.Add(("max-size",PuzzleSpec.New(4) with {Operations=string.Join(" ",Enumerable.Repeat("O:64,64,64,64,64,64",256))}));
+cases.Add(("long",PuzzleSpec.New(4) with {Operations=string.Join(" ",Enumerable.Repeat("rr",26))}));
+cases.Add(("user",PuzzleSpec.FromFragment("#p=v2.AAUEAwGhIQQgEgQgBAJABEABQAEAAaP1")));
+var watch=Stopwatch.StartNew();
+foreach(var (name,p) in cases)
+{
+    string token=p.ShareFragment()[3..];
+    CardResponse card=service.Handle(token,false), image=service.Handle(token,true);
+    Assert(card.Status==200&&card.ContentType=="text/html; charset=utf-8","card 200");
+    string html=Encoding.UTF8.GetString(card.Body);
+    Assert(html.Contains("summary_large_image")&&html.Contains(WebUtility.HtmlEncode(GoalPresentation.Text(p))),"goal/X markup");
+    Assert(html.Contains("https://preview.example.test/i/"+token+".png")&&html.Contains("https://preview.example.test/p/"+token),"canonical");
+    Assert(html.Contains("https://play.example.test/studio/#p="+token)&&html.Contains("id=\"play\""),"play fallback");
+    Assert(!html.Contains("http-equiv=\"refresh\"")&&card.Headers.ContainsKey("Content-Security-Policy"),"HTML not crawler redirect");
+    Assert(image.Status==200&&image.ContentType=="image/png"&&image.Body.Length<5_000_000,"image size");
+    Assert(image.Body.AsSpan(0,8).SequenceEqual(new byte[]{137,80,78,71,13,10,26,10}),"PNG signature");
+    Assert(BinaryPrimitives.ReadInt32BigEndian(image.Body.AsSpan(16))==1200&&BinaryPrimitives.ReadInt32BigEndian(image.Body.AsSpan(20))==600,"dimensions");
+    Assert(service.Handle(token,true,image.Headers["ETag"]).Status==304&&service.Handle(token,true,image.Headers["ETag"]).Body.Length==0,"conditional GET");
+    Assert(service.Handle(token,true,head:true).Body.Length==0,"HEAD");
+    Assert(service.Handle(token,false,card.Headers["ETag"]).Status==304,"conditional card");
+    var altered=new CardService("https://other.example.test/","https://play.example.test/studio/");
+    Assert(altered.Handle(token,false,card.Headers["ETag"]).Status==200,"config-sensitive ETag");
+    File.WriteAllBytes(Path.Combine(outDir,name+".png"),image.Body);
+    passed++;
+}
+var valid=cases.Last().Item2.ShareFragment()[3..];
+foreach(string bad in new[]{"", "v1.bad", "v2."+new string('A',2800), valid+"=",valid+"A", "v2.<script>", "v2.a/b", "v2.%22", "v2.日本語",valid[..^1]+(valid[^1]=='A'?"B":"A")})
+{
+    Assert(service.Handle(bad,false).Status==404&&service.Handle(bad,true).Status==404,"invalid payload");
+    passed++;
+}
+foreach(string invalid in new[]{"http://evil.test/","https://user@evil.test/","https://example.test/?x=1","https://example.test/#x","https://example.test"})
+{
+    try{_=new CardService(invalid,"https://play.example.test/");throw new Exception("Bad config accepted");}
+    catch(ArgumentException){}
+    passed++;
+}
+Console.WriteLine($"{passed} card / guard cases, {cases.Count} PNGs, {watch.Elapsed.TotalSeconds:F2}s total");
+static void Assert(bool b,string m){if(!b)throw new Exception(m);}
