@@ -88,10 +88,18 @@ public static class PuzzleImport
             if(i+1>=steps.Length||PuzzleSpec.Color(steps[i])<1||PuzzleSpec.Color(steps[i+1])<1)throw new FormatException("未対応Pon!通操作");
             tokens.Add(steps.Substring(i,2));i+=2;
         }
-        var goal=d["goal"].Split('_');if(goal.Length==4)goal=[..goal,""];
-        if(goal.Length!=5||goal[0]!="0"||goal[1]!="0"||goal[3] is not ("0" or "1")||goal[4]!="")
-            throw new FormatException("Pon!通は単独連鎖条件のみ対応");
-        return new(3,Flip(values),string.Join(" ",tokens),30,0,int.Parse(goal[2]),4,rule,goal[3]=="1");
+        var goal=d["goal"].Split('_');
+        // Pon2 ordinal: all, nuisance, colored, red, green, blue, yellow, purple.
+        int[] clearColors=[0,6,7,1,2,3,4,5];
+        int ClearSelector(string value)=>value.Length==1&&value[0] is >= '0' and <= '7'
+            ?clearColors[value[0]-'0']:throw new FormatException("Pon!通の全消し対象色が不正");
+        if(goal.Length==2&&goal[0]=="")
+            return new(3,Flip(values),string.Join(" ",tokens),2,ClearSelector(goal[1]),0,4,rule,false);
+        if(goal.Length==4)goal=[..goal,""];
+        if(goal.Length!=5||goal[0]!="0"||goal[1]!="0"||goal[3] is not ("0" or "1"))
+            throw new FormatException("Pon!通は連鎖数・全消し・複合条件のみ対応");
+        bool clear=goal[4]!="";
+        return new(3,Flip(values),string.Join(" ",tokens),clear?32:30,clear?ClearSelector(goal[4]):0,int.Parse(goal[2]),4,rule,goal[3]=="1");
     }
     static int Packed(string s,string alphabet)
     {

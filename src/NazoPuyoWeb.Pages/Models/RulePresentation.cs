@@ -26,7 +26,7 @@ public static class RulePresentation
         if(p.Route>=4)return p;
         return p with {
             Route=p.Route switch {1=>5,2=>6,_=>4},PonRule=Board(p)==1?3:0,
-            Code=p.Route==3?(p.AtLeast?31:30):p.Code,AtLeast=false
+            Code=p.Route==3&&p.AtLeast?p.Code+1:p.Code,AtLeast=false
         };
     }
     public static PuzzleSpec Change(PuzzleSpec p,int drop,int board)

@@ -75,8 +75,8 @@ public record PuzzleSpec(int Route, int[] Board, string Operations, int Code=30,
         if(Route>=4&&PonRule is not (0 or 3))throw new FormatException("通常または水中を指定してください。");
         if(Route==3)
         {
-            if(Code!=30||Selector!=0||Target is <1 or >19||GroupSize!=4||Board.Any(c=>c is 7 or 8))
-                throw new FormatException("Pon!通は色ペア・連鎖数条件。壁・鉄は未対応");
+            if(Code is not (2 or 30 or 32)||Code==30&&Selector!=0||Code==2&&(Target!=0||AtLeast)||Code!=2&&(Target is <1 or >19)||GroupSize!=4||Board.Any(c=>c is 7 or 8))
+                throw new FormatException("Pon!通は色ペア・連鎖数・全消し・複合条件。壁・鉄は未対応");
             if(settled)
             {
                 for(int x=0;x<6;x++)

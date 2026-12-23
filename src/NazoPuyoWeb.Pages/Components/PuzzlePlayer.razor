@@ -33,25 +33,18 @@
                 </select>
             </fieldset>
             @if(ruleNotice is not null){<p class="small" role="note">@ruleNotice</p>}
-            @if (spec.Route==3)
-            {
-                <label class="check"><input type="checkbox" checked="@spec.AtLeast" @onchange="e=>Change(spec with {AtLeast=(bool)e.Value!})" disabled="@(playing||busy)"/> 目標連鎖数以上</label>
-            }
-            else
-            {
-                <label>クリア条件
-                    <select value="@spec.Code" @onchange="e=>Change(spec with {Code=Int(e)})" disabled="@(playing||busy)">
-                        @foreach(var code in Conditions){<option value="@(code)">@ConditionNames[code]</option>}
-                    </select>
-                </label>
-                <label>対象色
-                    <select value="@spec.Selector" @onchange="e=>Change(spec with {Selector=Int(e)})" disabled="@(playing||busy||spec.Route==2)">
-                        @for(int i=0;i<Selectors.Length;i++){<option value="@i">@Selectors[i]</option>}
-                    </select>
-                </label>
-            }
+            <label>クリア条件
+                <select id="clear-condition" value="@DisplayCode" @onchange="e=>SetCondition(Int(e))" disabled="@(playing||busy)">
+                    @foreach(var code in Conditions){<option value="@(code)">@ConditionNames[code]</option>}
+                </select>
+            </label>
+            <label>対象色
+                <select id="clear-color" value="@spec.Selector" @onchange="e=>Change(spec with {Selector=Int(e)})" disabled="@(playing||busy||spec.Route==2||spec.Route==3&&spec.Code==30)">
+                    @for(int i=0;i<Selectors.Length;i++){<option value="@i">@Selectors[i]</option>}
+                </select>
+            </label>
             <div class="row numeric">
-                <label>目標値<input type="number" min="@(spec.Route==3?1:0)" max="@(spec.Route==3?19:63)" value="@spec.Target" @onchange="e=>Change(spec with {Target=Int(e)})" disabled="@(playing||busy||spec.Code==2)" /></label>
+                <label>目標値<input id="goal-target" type="number" min="@(spec.Route==3&&spec.Code!=2?1:0)" max="@(spec.Route==3?19:63)" value="@spec.Target" @onchange="e=>Change(spec with {Target=Int(e)})" disabled="@(playing||busy||spec.Code==2)" /></label>
                 <label>消去連結数<input type="number" min="1" max="@(spec.Route==1?63:72)" value="@spec.GroupSize" @onchange="e=>Change(spec with {GroupSize=Int(e)})" disabled="@(playing||busy||spec.Route is 2 or 3)" /></label>
             </div>
             <div class="row actions">
@@ -193,9 +186,18 @@
         [30]="連鎖ちょうど",[31]="連鎖以上",[32]="連鎖ちょうど＋全消し",[33]="連鎖以上＋全消し",
         [40]="同時色数ちょうど",[41]="同時色数以上",[42]="同時個数ちょうど",[43]="同時個数以上",
         [44]="同時連結塊数ちょうど",[45]="同時連結塊数以上",[52]="個別塊サイズちょうど",[53]="個別塊サイズ以上"};
-    int[] Conditions=>spec.Route==0||spec.Route>=4?PuzzleSpec.IpsCodes:spec.Route==1?[2,30,40]:[2];
-    string GoalText=>spec.Route==3?$"{spec.Target}連鎖{(spec.AtLeast?"以上":"ちょうど")}":
-        ConditionNames.TryGetValue(spec.Code,out var name)?(spec.Code==2?$"{Selectors[spec.Selector]} {name}":$"{name} {spec.Target}（{Selectors[spec.Selector]}）"):"未対応条件";
+    int[] Conditions=>spec.Route==0||spec.Route>=4?PuzzleSpec.IpsCodes:spec.Route==1?[2,30,40]:spec.Route==3?[2,30,31,32,33]:[2];
+    int DisplayCode=>spec.Route==3&&spec.AtLeast?spec.Code+1:spec.Code;
+    void SetCondition(int code)
+    {
+        if(spec.Route!=3){Change(spec with {Code=code});return;}
+        bool atLeast=code is 31 or 33;
+        Change(spec with {Code=atLeast?code-1:code,AtLeast=atLeast,Selector=code is 30 or 31?0:spec.Selector,Target=code==2?0:Math.Clamp(spec.Target,1,19)});
+    }
+    string GoalText=>spec.Route==3
+        ?spec.Code==2?PonClearText:spec.Code==32?$"{spec.Target}連鎖{(spec.AtLeast?"以上":"ちょうど")} ＋ {PonClearText}":$"{spec.Target}連鎖{(spec.AtLeast?"以上":"ちょうど")}"
+        :ConditionNames.TryGetValue(DisplayCode,out var name)?(spec.Code==2?$"{Selectors[spec.Selector]} {name}":$"{name} {spec.Target}（{Selectors[spec.Selector]}）"):"未対応条件";
+    string PonClearText=>spec.Selector==0?"全消し":$"{Selectors[spec.Selector]}ぷよ全消し";
     string DirectionText=>spec.Route is 1 or 5?$"回転 {selectedDirection}":new[]{"上","右","下","左"}[selectedDirection%4];
     bool LegalSelection=>moves.Any(m=>m is not null&&m[0]==selectedColumn&&m[1]==selectedDirection);
     protected override void OnInitialized()
