@@ -7,18 +7,18 @@ document.addEventListener("keydown", e => {
         e.preventDefault();
 });
 // A tap remains a normal Blazor click; a downward gesture beginning on a
-// movable spawn piece calls the very same enabled Drop button. Do not turn a
+// movable spawn piece or visible ghost calls the enabled Drop button. Do not turn a
 // drag into a second click (rotation or column movement) on release.
 let spawnGesture=null, suppressSpawnClick=false;
 document.addEventListener("pointerdown", e => {
     suppressSpawnClick=false;
     spawnGesture=null;
     if(!e.isPrimary||e.button!==0||!(e.target instanceof Element))return;
-    const cell=e.target.closest(".spawn-cell:not(:disabled)");
-    const space=cell?.closest(".spawn-space");
+    const cell=e.target.closest(".spawn-cell:not(:disabled),.board.playing .cell:not(:disabled):has(.ghost)");
+    const space=cell?.closest(".board-stage")?.querySelector(".spawn-space");
     if(!space)return;
     spawnGesture={id:e.pointerId,x:e.clientX,y:e.clientY,space,
-        step:space.dataset.spawnStep,piece:cell.dataset.spawnColor!=="0"};
+        step:space.dataset.spawnStep,piece:cell.matches(".cell:has(.ghost)")||cell.dataset.spawnColor!=="0"};
 },true);
 document.addEventListener("pointercancel", e => {
     if(spawnGesture?.id===e.pointerId)spawnGesture=null;

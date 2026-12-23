@@ -159,7 +159,7 @@
 .spawn-fixed{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-weight:700;color:#496875;font-size:.85rem}
 .board.playing.motion-entry{overflow:visible;position:relative;z-index:2}
 
-.board .cell:not(.fixed-garbage):has(.ghost){cursor:alias}
+.board.playing .cell:not(:disabled):has(.ghost){touch-action:none}.board .cell:not(.fixed-garbage):has(.ghost){cursor:alias}
 .board .cell.fixed-garbage:has(.ghost){cursor:default}
 .board .ghost-occupied{position:absolute!important;z-index:2;inset:7.5%;pointer-events:none;opacity:.8}
 .board .cell:has(.ghost-occupied)>.puyo:not(.ghost){opacity:.18}
