@@ -98,3 +98,47 @@
 .queue-label small{font-size:.73rem;color:#587581}
 .queue-label .queue-current-label{font-weight:700;color:#116961}
 @media(max-width:620px){.board-layout.play-mode{grid-template-columns:1fr}.play-queue{border-left:0;border-top:1px solid var(--line);padding:12px 0 0}.play-queue-list{max-height:260px}}
+
+
+/* Play mode is a dedicated view. The board and complete move ledger keep their
+   relative positions even on narrow screens; only the editor can stack. */
+.workspace.in-play{display:block}
+.workspace.in-play>.play{max-width:720px;margin:0 auto}
+.board-layout.play-mode{grid-template-columns:minmax(0,300px) minmax(130px,1fr);gap:12px;justify-content:center}
+.play-mode .board-stage .board{width:100%;margin:0}
+.play-queue{padding-left:10px;align-self:start}
+.play-queue-list{max-height:clamp(280px,65vh,580px);scrollbar-width:thin;gap:4px}
+.play-queue-item{min-height:38px;gap:6px;padding:5px 6px;border-radius:6px}
+.play-queue-item.current{padding:4px 5px}
+.play-queue-item.placed{background:#f0f4f6;border-color:#d6e1e5}
+.play-queue-item .piece-preview{grid-template-columns:repeat(2,17px);grid-template-rows:repeat(2,17px)}
+.play-queue-item .fixed-preview{width:34px;height:34px;font-size:1.1rem}
+.play-queue-item .op-index{min-width:1.15em;font-variant-numeric:tabular-nums}
+.queue-label .recorded-action{font-size:.88rem;font-variant-numeric:tabular-nums;color:#284b5b;white-space:normal}
+.queue-end{margin-top:8px}
+.queue-heading{flex-wrap:wrap}
+.board .cell:disabled{opacity:1;cursor:default}
+.board.playing .cell:hover:not(:disabled){background:#fafcfd}
+.board.playing .cell.water:hover:not(:disabled){background:#d9f0ff}
+.board.playing .cell.hidden-row:hover:not(:disabled){background:#e2e8f0}
+@media(max-width:620px){
+    .board-layout.play-mode{grid-template-columns:minmax(0,1.58fr) minmax(0,1fr);gap:7px}
+    .play-queue{border-top:0;border-left:1px solid var(--line);padding:0 0 0 6px}
+    .play-queue-item{gap:3px;padding:4px 3px;min-height:34px}
+    .play-queue-item.current{padding:3px 2px}
+    .play-queue-item .piece-preview{grid-template-columns:repeat(2,12px);grid-template-rows:repeat(2,12px)}
+    .play-queue-item .fixed-preview{width:24px;height:24px;font-size:.9rem}
+    .play-queue-item .op-index{font-size:.68rem;min-width:1.05em}
+    .queue-label{font-size:.68rem}.queue-label small{font-size:.62rem}
+    .queue-label .recorded-action{font-size:.75rem}
+    .play-mode .touch{gap:3px}.play-mode .touch button{padding:.35rem .45rem}.play-mode .touch strong{font-size:.76rem}
+    .play-mode .actions{gap:4px}.play-mode .actions button{font-size:.73rem;padding:.4rem}
+}
+
+.animation-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:7px 0;font-size:.78rem}
+.animation-controls label{margin:0;white-space:nowrap}
+.animation-controls select{padding:.3rem .4rem;border-radius:6px;font-size:.78rem}
+.animation-controls .check{gap:3px;font-size:.75rem}
+.animation-controls .check input{margin:0;padding:0}
+.board .cell .puyo{will-change:auto}
+@media(max-width:620px){.animation-controls{gap:4px}.animation-controls .check{font-size:.68rem}.animation-controls select{font-size:.7rem}}

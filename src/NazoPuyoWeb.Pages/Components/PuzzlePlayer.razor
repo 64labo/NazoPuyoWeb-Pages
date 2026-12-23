@@ -8,8 +8,10 @@
     <header>
         <span class="eyebrow">NAZO PUYO / STUDIO</span>
         <h1>謎ぷよ Studio</h1>
-        <p>盤面を作る。解く。URLで共有する。</p>
+        @if(!playing){<p>盤面を作る。解く。URLで共有する。</p>}
     </header>
+    @if(!playing)
+    {
     <section class="import-panel panel">
         <label for="import">問題URL</label>
         <div class="row">
@@ -18,7 +20,10 @@
         </div>
         <p class="small">大会の問題はPon!通 studioのURLを貼り付けてください。</p>
     </section>
-    <div class="workspace">
+    }
+    <div class="workspace @(playing?"in-play":"")">
+        @if(!playing)
+        {
         <section class="panel editor">
             <h2>問題設定</h2>
             <fieldset class="rule-fields" @key="rulesRevision">
@@ -53,6 +58,7 @@
             </div>
             @if (share is not null){<label>共有URL<input readonly value="@share" onfocus="this.select()" /></label>}
         </section>
+        }
         <section id="play-panel" class="panel play">
             <div class="board-head"><h2>@(playing?"プレイ":"盤面編集")</h2><span class="badge">@RulePresentation.Drops[RulePresentation.Drop(spec)] / @RulePresentation.Boards[RulePresentation.Board(spec)]</span></div>
             <div class="goal-display"><span>クリア条件</span><strong>@GoalText</strong></div>
@@ -79,7 +85,7 @@
                         int cell=ShownBoard[pos];
                         int col=x;
                         bool death=RulePresentation.IsDeathCell(spec,x,y);
-                        <button type="button" role="gridcell" tabindex="@(playing?-1:0)" class="cell @(y==12?"hidden-row":"") @(RulePresentation.Board(spec)==1&&y<8?"water":"") @(playing&&col==selectedColumn?"selected-column":"")"
+                        <button @key="pos" data-cell-pos="@pos" type="button" role="gridcell" tabindex="@(playing?-1:0)" class="cell @(y==12?"hidden-row":"") @(RulePresentation.Board(spec)==1&&y<8?"water":"") @(playing&&col==selectedColumn?"selected-column":"")"
                                 disabled="@busy" data-death-cell="@(death?"true":"false")"
                                 title="@(death?(spec.Route is 1 or 2?"標準の死亡位置（互換形式では参考表示）":"死亡判定位置"):null)" @onclick="()=>ClickCell(pos)" @oncontextmenu="()=>EraseCell(pos)" @oncontextmenu:preventDefault="true"
                                 aria-label="@($"{x+1}列{y+1}段 {PuzzleSpec.Cells[cell]}")">
@@ -99,6 +105,13 @@
             }
             else
             {
+                <div class="animation-controls">
+                    <label for="animation-speed">速度</label>
+                    <select id="animation-speed" @bind="animationSpeed" disabled="@busy">
+                        <option value="0">なし</option><option value="1">速い</option><option value="2">標準</option><option value="3">ゆっくり</option>
+                    </select>
+                    <label class="check"><input id="smooth-fall" type="checkbox" @bind="smoothFall" disabled="@(busy||animationSpeed==0)"/> なめらか落下</label>
+                </div>
                 <div class="progress">@($"操作 {index}/{ops.Length} ・ {lastChains}連鎖") <strong>@(won?"クリア！":dead?"ゲームオーバー":index>=ops.Length?"不成立":"")</strong></div>
                 @if(index<ops.Length&&!won&&!dead)
                 {
@@ -130,32 +143,30 @@
                 }
                 else
                 {
-                    <aside class="play-queue" aria-label="残りの操作">
-                        <div class="queue-heading"><h3>次の操作</h3><span class="count">残り @(ops.Length-index) 手</span></div>
-                        @if(index>=ops.Length)
-                        {
-                            <p class="small">残りの操作はありません。</p>
-                        }
-                        else
-                        {
-                            @if(won||dead){<p class="small">未実行の操作</p>}
-                            var tokens=RulePresentation.Tokens(spec);
-                            <ol class="play-queue-list" @key="index" start="@(index+1)">
-                                @for(int i=index;i<tokens.Length;i++)
-                                {
-                                    int number=i+1;string token=tokens[i];bool current=i==index&&!won&&!dead;
-                                    <li class="play-queue-item @(current?"current":"")" data-step="@number" aria-current="@(current?"step":null)">
-                                        <span class="op-index">@number</span>
-                                        <PiecePreview Route="spec.Route" Token="@token"/>
-                                        <span class="queue-label">
-                                            @if(current){<small class="queue-current-label">現在の操作</small>}
-                                            <strong>@RulePresentation.Label(spec.Route,token)</strong>
-                                            @if(token.StartsWith("O:")){<small>@token[2..]</small>}
-                                        </span>
-                                    </li>
-                                }
-                            </ol>
-                        }
+                    <aside class="play-queue" aria-label="ぷよ譜">
+                        <div class="queue-heading"><h3>ぷよ譜</h3><span class="count">残り @(ops.Length-index) 手</span></div>
+                        @{var tokens=RulePresentation.Tokens(spec);}
+                        <ol class="play-queue-list">
+                            @for(int i=0;i<tokens.Length;i++)
+                            {
+                                int number=i+1;string token=tokens[i];bool placed=i<index;bool current=i==index&&!won&&!dead;
+                                var move=placed?history[number].Move:null;
+                                <li @key="i" class="play-queue-item @(placed?"placed":current?"current":"upcoming")" data-step="@number" data-placed="@(placed?"true":"false")" aria-current="@(current?"step":null)">
+                                    <span class="op-index">@number</span>
+                                    <PiecePreview Route="spec.Route" Token="@RecordedPiece(token,move)"/>
+                                    <span class="queue-label">
+                                        @if(current){<small class="queue-current-label">▶ 現在</small>}
+                                        @if(placed)
+                                        {
+                                            <strong class="recorded-action" title="@RecordedActionTitle(token,move)">@RecordedAction(token,move)</strong>
+                                        }
+                                        else if(!current || !token.StartsWith("O:")){<strong>@RulePresentation.Label(spec.Route,token)</strong>}
+                                        @if(token.StartsWith("O:")){<small>@token[2..]</small>}
+                                    </span>
+                                </li>
+                            }
+                        </ol>
+                        @if(index>=ops.Length){<p class="small queue-end">残りの操作はありません。</p>}
                     </aside>
                 }
             </div>
@@ -174,8 +185,9 @@
     int[] board=new int[78];
     int[]?[] moves=[];
     int[]? preview;
-    int previewRevision, rulesRevision;
-    record Snapshot(int[] Board,int Mask,uint Count,int Chains,bool Dead,bool Won);
+    int previewRevision, rulesRevision, queueFocusIndex=-1;
+    int animationSpeed=2; bool smoothFall=true;
+    record Snapshot(int[] Board,int Mask,uint Count,int Chains,bool Dead,bool Won,int[]? Move=null);
     List<Snapshot> history=[];
     PlayerEngine Engine=>new(JS);
     int[] ShownBoard=>playing?board:spec.Board;
@@ -199,6 +211,24 @@
         :ConditionNames.TryGetValue(DisplayCode,out var name)?(spec.Code==2?$"{Selectors[spec.Selector]} {name}":$"{name} {spec.Target}（{Selectors[spec.Selector]}）"):"未対応条件";
     string PonClearText=>spec.Selector==0?"全消し":$"{Selectors[spec.Selector]}ぷよ全消し";
     string DirectionText=>spec.Route is 1 or 5?$"回転 {selectedDirection}":new[]{"上","右","下","左"}[selectedDirection%4];
+    bool IsBigFever(string token)=>spec.Route is 1 or 5&&token.Length==4&&token.All(c=>c==token[0]);
+    string RecordedPiece(string token,int[]? move)=>move is not null&&IsBigFever(token)?new string(".rgbyp"[move[1]+1],4):token;
+    string RecordedAction(string token,int[]? move)=>move is null?$"✓ {RulePresentation.Label(spec.Route,token)}":
+        IsBigFever(token)?$"{move[0]+1} {PuzzleSpec.Cells[move[1]+1]}":
+        spec.Route is 1 or 5?$"{move[0]+1} 回{move[1]}":$"{move[0]+1} {new[]{"↑","→","↓","←"}[move[1]]}";
+    string RecordedActionTitle(string token,int[]? move)=>move is null?$"{RulePresentation.Label(spec.Route,token)} 実行済み":
+        IsBigFever(token)?$"{move[0]+1}列 {PuzzleSpec.Cells[move[1]+1]}でかぷよ":
+        spec.Route is 1 or 5?$"{move[0]+1}列 回転 {move[1]}":$"{move[0]+1}列 {new[]{"上","右","下","左"}[move[1]]}";
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if(playing&&!busy&&queueFocusIndex!=index)
+        {
+            queueFocusIndex=index;
+            try{await JS.InvokeVoidAsync("nazoPlayer.revealQueueStep");}
+            catch(JSException){/* Scroll assistance is presentation-only. */}
+        }
+        else if(!playing)queueFocusIndex=-1;
+    }
     bool LegalSelection=>moves.Any(m=>m is not null&&m[0]==selectedColumn&&m[1]==selectedDirection);
     protected override void OnInitialized()
     {
@@ -303,6 +333,26 @@
         }
         catch { /* blocked preview leaves the valid-move controls available */ }
     }
+    async Task ShowFrames(int[][] frames,string token)
+    {
+        if(animationSpeed==0)return;
+        int pause=animationSpeed switch {1=>55,3=>230,_=>110};
+        int duration=animationSpeed switch {1=>105,3=>440,_=>220};
+        for(int i=0;i<frames.Length;i++)
+        {
+            // Frame zero is the settled placement; subsequent pairs are the
+            // erased and settled boards. Rotation is not pure vertical motion.
+            bool first=i==0&&token is not ("R" or "C");
+            bool gravity=i>0&&i%2==0;
+            var motion=smoothFall&&(first||gravity)?PlayAnimation.Motion(board,frames[i],first):[];
+            board=frames[i];
+            await InvokeAsync(StateHasChanged);
+            if(motion.Length>0)
+                try{await JS.InvokeVoidAsync("nazoPlayer.animatePuyos",motion,duration);}
+                catch(JSException){/* The settled frame is already shown; never reject a legal move for animation failure. */}
+            await Task.Delay(pause);
+        }
+    }
     async Task Drop()
     {
         if(busy||!playing||won||dead||index>=ops.Length)return;
@@ -312,10 +362,9 @@
         try
         {
             var result=await Engine.Run(1,spec,board,ops[index],move,mask,count);
-            if(result.Frames is not null)
-                foreach(var frame in result.Frames){board=frame;await InvokeAsync(StateHasChanged);await Task.Delay(110);}
+            if(result.Frames is not null)await ShowFrames(result.Frames,RulePresentation.Tokens(spec)[index]);
             if(history.Count>index+1)history.RemoveRange(index+1,history.Count-index-1);
-            history.Add(new(result.Board,result.Mask,result.Count,result.Chains,result.Dead,result.Won));index++;ApplySnapshot();
+            history.Add(new(result.Board,result.Mask,result.Count,result.Chains,result.Dead,result.Won,move));index++;ApplySnapshot();
             status=won?"クリアしました！":dead?"ゲームオーバー":index>=ops.Length?"操作列終了・条件未達成":$"{lastChains}連鎖";
             await LoadMoves();
         }

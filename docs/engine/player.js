@@ -41,6 +41,29 @@ window.nazoPlayer = {
         return JSON.parse(text);
     },
     focusPlay() { document.getElementById("play-panel")?.scrollIntoView({block:"start"}); document.querySelector("#play-panel .board")?.focus({preventScroll:true}); },
+    async animatePuyos(motion, duration) {
+        const board = document.querySelector(".board.playing");
+        if (!board || !duration || typeof Element.prototype.animate !== "function") return;
+        const animations = [];
+        for (const [pos, fromRow] of motion) {
+            const cell = board.querySelector(`[data-cell-pos="${pos}"]`);
+            const piece = cell?.querySelector(".puyo");
+            if (!piece) continue;
+            const dy = (Math.floor(pos / 6) - fromRow) * cell.getBoundingClientRect().height;
+            if (!dy) continue;
+            animations.push(piece.animate([{transform:`translateY(${dy}px)`},{transform:"translateY(0)"}],
+                {duration,easing:"cubic-bezier(.36,.04,.72,1)",fill:"none"}));
+        }
+        await Promise.all(animations.map(a=>a.finished.catch(()=>{})));
+    },
+    revealQueueStep() {
+        const list = document.querySelector(".play-queue-list");
+        const row = list?.querySelector('[aria-current="step"]') ?? Array.from(list?.querySelectorAll('[data-placed="true"]') ?? []).at(-1);
+        if (!list || !row) return;
+        const a = list.getBoundingClientRect(), b = row.getBoundingClientRect();
+        if (b.top < a.top) list.scrollTop -= a.top - b.top;
+        else if (b.bottom > a.bottom) list.scrollTop += b.bottom - a.bottom;
+    },
     async share(fragment) {
         const url = new URL(document.baseURI);
         url.hash = fragment;
