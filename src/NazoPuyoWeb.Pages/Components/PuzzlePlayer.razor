@@ -21,18 +21,27 @@
     <div class="workspace">
         <section class="panel editor">
             <h2>問題設定</h2>
-            <label>ルール
-                <select value="@spec.Route" @onchange="SetRoute" disabled="@(playing||busy)">
-                    @for (int i=0;i<PuzzleSpec.Routes.Length;i++) { <option value="@i">@PuzzleSpec.Routes[i]</option> }
+            <fieldset class="rule-fields" @key="rulesRevision">
+                <legend>ルール</legend>
+                <label for="drop-rule">落下ぷよルール</label>
+                <select id="drop-rule" value="@RulePresentation.Drop(spec)" @onchange="e=>SetRules(Int(e),RulePresentation.Board(spec))" disabled="@(playing||busy)">
+                    @for(int i=0;i<RulePresentation.Drops.Length;i++){<option value="@i" disabled="@(i==1&&RulePresentation.Board(spec)!=0)">@RulePresentation.Drops[i]</option>}
                 </select>
-            </label>
+                <label for="board-rule">盤面ルール</label>
+                <select id="board-rule" value="@RulePresentation.Board(spec)" @onchange="e=>SetRules(RulePresentation.Drop(spec),Int(e))" disabled="@(playing||busy)">
+                    @for(int i=0;i<RulePresentation.Boards.Length;i++){<option value="@i" disabled="@(i!=0&&RulePresentation.Drop(spec)==1)">@RulePresentation.Boards[i]</option>}
+                </select>
+                @if(RulePresentation.Board(spec)==0){
+                    <label class="small" for="rule-format">互換形式（元のシミュレーターの判定仕様）</label>
+                    <select id="rule-format" value="@spec.Route" @onchange="e=>SetFormat(Int(e))" disabled="@(playing||busy)">
+                        @if(RulePresentation.Drop(spec)==0){<option value="0">IPS</option><option value="3">Pon!通</option>}
+                        else{<option value="1">IPS Fever</option><option value="2">ぷよパーク（3個組）</option>}
+                    </select>
+                }
+                <p class="small rule-note">判定仕様：@RulePresentation.Format(spec)@(RulePresentation.Drop(spec)==1?"・特殊盤面との組み合わせは未対応":"")</p>
+            </fieldset>
             @if (spec.Route==3)
             {
-                <label>Pon!通ルール
-                    <select value="@spec.PonRule" @onchange="e=>Change(spec with {PonRule=Int(e)})" disabled="@(playing||busy)">
-                        @for(int i=0;i<4;i++){<option value="@i">@PuzzleSpec.PonRules[i]</option>}
-                    </select>
-                </label>
                 <label class="check"><input type="checkbox" checked="@spec.AtLeast" @onchange="e=>Change(spec with {AtLeast=(bool)e.Value!})" disabled="@(playing||busy)"/> 目標連鎖数以上</label>
             }
             else
@@ -49,12 +58,10 @@
                 </label>
             }
             <div class="row numeric">
-                <label>目標値<input type="number" min="0" max="63" value="@spec.Target" @onchange="e=>Change(spec with {Target=Int(e)})" disabled="@(playing||busy||spec.Code==2)" /></label>
-                <label>消去連結数<input type="number" min="1" max="72" value="@spec.GroupSize" @onchange="e=>Change(spec with {GroupSize=Int(e)})" disabled="@(playing||busy||spec.Route>=2)" /></label>
+                <label>目標値<input type="number" min="@(spec.Route==3?1:0)" max="@(spec.Route==3?19:63)" value="@spec.Target" @onchange="e=>Change(spec with {Target=Int(e)})" disabled="@(playing||busy||spec.Code==2)" /></label>
+                <label>消去連結数<input type="number" min="1" max="@(spec.Route==1?63:72)" value="@spec.GroupSize" @onchange="e=>Change(spec with {GroupSize=Int(e)})" disabled="@(playing||busy||spec.Route>=2)" /></label>
             </div>
-            <label for="steps">操作列</label>
-            <textarea id="steps" rows="5" value="@spec.Operations" @oninput="EditOperations" disabled="@(playing||busy)"></textarea>
-            <p class="small">@Hint</p>
+            <OperationEditor Spec="spec" Disabled="@(playing||busy)" OperationsChanged="SetOperations"/>
             <div class="row actions">
                 <button @onclick="Share" disabled="@busy">共有URL作成</button>
                 <button class="primary" @onclick="Start" disabled="@(busy||playing)">プレイ開始</button>
@@ -62,7 +69,7 @@
             @if (share is not null){<label>共有URL<input readonly value="@share" onfocus="this.select()" /></label>}
         </section>
         <section id="play-panel" class="panel play">
-            <div class="board-head"><h2>@(playing?"プレイ":"盤面編集")</h2><span class="badge">@PuzzleSpec.Routes[spec.Route]</span></div>
+            <div class="board-head"><h2>@(playing?"プレイ":"盤面編集")</h2><span class="badge">@RulePresentation.Drops[RulePresentation.Drop(spec)] / @RulePresentation.Boards[RulePresentation.Board(spec)]</span></div>
             <div class="goal-display"><span>クリア条件</span><strong>@GoalText</strong></div>
             @if(!playing)
             {
@@ -70,13 +77,13 @@
                     @for(int i=0;i<10;i++)
                     {
                         var color=i;
-                        <button class="palette-item @(palette==color?"selected":"")" @onclick="()=>palette=color" disabled="@(busy||!CellAllowed(color))" title="@PuzzleSpec.Cells[color]">
+                        <button class="palette-item @(palette==color?"selected":"")" @onclick="()=>palette=color" disabled="@(busy||!CellAllowed(color))" aria-label="@PuzzleSpec.Cells[color]" title="@PuzzleSpec.Cells[color]">
                             <span class="puyo @($"c{color}")"></span><small>@PuzzleSpec.Cells[color]</small>
                         </button>
                     }
                 </div>
             }
-            <div class="board" tabindex="0" @onkeydown="KeyDown" @onkeydown:preventDefault="@playing" role="grid" aria-label="6列13段">
+            <div class="board @(playing?"playing":"")" tabindex="0" @onkeydown="KeyDown" role="grid" aria-label="6列13段">
                 @for(int y=12;y>=0;y--)
                 {
                     for(int x=0;x<6;x++)
@@ -84,10 +91,15 @@
                         int pos=y*6+x;
                         int cell=ShownBoard[pos];
                         int col=x;
-                        <button type="button" role="gridcell" class="cell @(y==12?"hidden-row":"") @(spec.Route==3&&spec.PonRule==3&&y<8?"water":"") @(playing&&col==selectedColumn?"selected-column":"")"
+                        <button type="button" role="gridcell" tabindex="@(playing?-1:0)" class="cell @(y==12?"hidden-row":"") @(spec.Route==3&&spec.PonRule==3&&y<8?"water":"") @(playing&&col==selectedColumn?"selected-column":"")"
                                 disabled="@busy" @onclick="()=>ClickCell(pos)" @oncontextmenu="()=>EraseCell(pos)" @oncontextmenu:preventDefault="true"
                                 aria-label="@($"{x+1}列{y+1}段 {PuzzleSpec.Cells[cell]}")">
-                            @if(cell!=0){<span class="puyo @($"c{cell}")"></span>}
+                            @if(cell!=0){
+                                <span class="puyo @($"c{cell}") @(Connected(pos,1,0)?"linked-right":"") @(Connected(pos,-1,0)?"linked-left":"") @(Connected(pos,0,1)?"linked-up":"") @(Connected(pos,0,-1)?"linked-down":"")">
+                                    @if(Connected(pos,1,0)){<span class="joint right"></span>}
+                                    @if(Connected(pos,0,-1)){<span class="joint down"></span>}
+                                </span>
+                            }
                             else if(playing&&!busy&&preview is not null&&preview[pos]!=0){<span class="puyo ghost @($"c{preview[pos]}")"></span>}
                         </button>
                     }
@@ -102,12 +114,7 @@
                 <div class="progress">@($"操作 {index}/{ops.Length} ・ {lastChains}連鎖") <strong>@(won?"クリア！":dead?"ゲームオーバー":index>=ops.Length?"不成立":"")</strong></div>
                 @if(index<ops.Length&&!won&&!dead)
                 {
-                    <div class="next"><span>次の操作：</span><strong>@NextText</strong>
-                        @if(ops[index][0]==0||(spec.Route==2&&ops[index][0]==3))
-                        {
-                            @foreach(var c in ops[index].Skip(1)){<span class="puyo mini @($"c{c}")" title="@PuzzleSpec.Cells[c]"></span>}
-                        }
-                    </div>
+                    <div class="next"><span>次の操作：</span><PiecePreview Route="spec.Route" Token="@NextText" /><strong>@RulePresentation.Label(spec.Route,NextText)</strong></div>
                     @if(moves.Any(m=>m is not null))
                     {
                         <div class="row touch">
@@ -142,7 +149,7 @@
     int[] board=new int[78];
     int[]?[] moves=[];
     int[]? preview;
-    int previewRevision;
+    int previewRevision, rulesRevision;
     record Snapshot(int[] Board,int Mask,uint Count,int Chains,bool Dead,bool Won);
     List<Snapshot> history=[];
     PlayerEngine Engine=>new(JS);
@@ -157,7 +164,6 @@
     int[] Conditions=>spec.Route==0?PuzzleSpec.IpsCodes:spec.Route==1?[2,30,40]:[2];
     string GoalText=>spec.Route==3?$"{spec.Target}連鎖{(spec.AtLeast?"以上":"ちょうど")}":
         ConditionNames.TryGetValue(spec.Code,out var name)?(spec.Code==2?$"{Selectors[spec.Selector]} {name}":$"{name} {spec.Target}（{Selectors[spec.Selector]}）"):"未対応条件";
-    string Hint=>spec.Route switch {0=>"色ペア rg・おじゃま O:0,0,1,0,0,0・待ち W:1",1=>"4枠 rr.. / rrr. / rrrr / O:... / W:1",2=>"H:r.bb / V:r.rb",_=>"色ペア rg・固定回転 R / C（通常はペアのみ）"};
     string NextText=>spec.Operations.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries).ElementAtOrDefault(index)??"";
     string DirectionText=>spec.Route==1?$"回転 {selectedDirection}":new[]{"上","右","下","左"}[selectedDirection%4];
     bool LegalSelection=>moves.Any(m=>m is not null&&m[0]==selectedColumn&&m[1]==selectedDirection);
@@ -170,9 +176,24 @@
         }
     }
     bool CellAllowed(int c)=>spec.Route switch {1=>c<8,3=>c is not (7 or 8),_=>true};
-    void EditOperations(ChangeEventArgs e)=>Change(spec with {Operations=e.Value?.ToString()??""});
+    void SetOperations(string value)=>Change(spec with {Operations=value});
+    bool Connected(int pos,int dx,int dy){
+        int x=pos%6+dx,y=pos/6+dy,c=ShownBoard[pos];
+        return c is >=1 and <=5 && pos/6<12 && x is >=0 and <6 && y is >=0 and <12 && ShownBoard[y*6+x]==c;
+    }
     void Change(PuzzleSpec next){if(!playing&&!busy){spec=next;share=null;}}
-    void SetRoute(ChangeEventArgs e){if(!playing&&!busy){var fresh=PuzzleSpec.New(Int(e));Change(fresh with {Board=(int[])spec.Board.Clone()});palette=1;}}
+    void SetRules(int drop,int rule){
+        if(playing||busy)return;
+        rulesRevision++;
+        try{Change(RulePresentation.Change(spec,drop,rule));palette=1;status="ルールを変更しました。";}
+        catch(FormatException e){status=e.Message;}
+    }
+    void SetFormat(int route){
+        if(playing||busy)return;
+        rulesRevision++;
+        try{Change(RulePresentation.ChangeFormat(spec,route));palette=1;status="互換形式を変更しました。";}
+        catch(FormatException e){status=e.Message;}
+    }
     async Task ClickCell(int pos)
     {
         if(busy)return;
@@ -194,7 +215,7 @@
     async Task Settle()
     {
         if(busy)return;busy=true;
-        try{spec.Validate(false);var result=await Engine.Run(2,spec,spec.Board,[]);spec=spec with {Board=result.Board};share=null;status="整地しました。";}
+        try{var check=RulePresentation.Tokens(spec).Length==0?spec with {Operations=PuzzleSpec.New(spec.Route).Operations}:spec;check.Validate(false);var result=await Engine.Run(2,spec,spec.Board,[]);spec=spec with {Board=result.Board};share=null;status="整地しました。";}
         catch(Exception e){status=e.Message;}finally{busy=false;}
     }
     async Task Start()
@@ -274,7 +295,7 @@
     void Edit(){if(!busy){playing=false;preview=null;previewRevision++;status="問題を編集できます。";}}
     async Task KeyDown(KeyboardEventArgs e)
     {
-        if(!playing||busy)return;
+        if(!playing||busy||e.CtrlKey||e.MetaKey||e.AltKey||e.ShiftKey)return;
         switch(e.Key){case "ArrowLeft":await Move(-1);break;case "ArrowRight":await Move(1);break;case "z":case "Z":await Rotate(-1);break;case "x":case "X":await Rotate(1);break;case " ":case "ArrowDown":await Drop();break;}
     }
 }

@@ -3,3 +3,56 @@
 .ghost{opacity:.43;outline:2px dashed #64758b;box-shadow:none}.mini{width:22px;height:22px;display:inline-block;flex:0 0 22px}.board:focus-visible{outline:2px solid #16756e;outline-offset:2px}.play{scroll-margin-top:12px}
 
 .goal-display{display:flex;justify-content:space-between;gap:8px;background:#edf7f5;padding:8px 11px;border-radius:8px;margin:8px 0 12px;font-size:.85rem}.goal-display span{color:#557b76}.c7::after,.c8::after,.c9::after{position:absolute;inset:0;display:grid;place-items:center;font-weight:800;font-size:.65rem;color:#fff;text-shadow:0 1px 2px #0006}.c7::after{content:"壁"}.c8::after{content:"鉄"}.c9::after{content:"固"}
+
+/* Rules are two user-facing axes. The source simulator remains a small note
+   because its exact game-over, piece and goal semantics cannot be conflated. */
+.rule-fields{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px;min-width:0}
+.rule-fields legend{font-weight:700;font-size:.86rem;color:#45717f;padding:0 5px}
+.rule-fields select{display:block;width:100%;margin:0 0 6px}
+.rule-note{margin:6px 0 0}
+.operation-editor{border-top:1px solid var(--line);margin-top:15px;padding-top:12px}
+.operation-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.operation-heading h3,.operation-builder h4{margin:0;font-size:.95rem}
+.count{font-size:.75rem;color:#597480;font-weight:400}
+.compact{padding:.35rem .5rem;font-size:.82rem;border-radius:6px}
+.operation-list{display:grid;gap:5px;max-height:245px;overflow-y:auto;margin:8px 0}
+.op-card{display:flex;gap:5px;padding:3px;border:1px solid var(--line);border-radius:8px;align-items:center}
+.op-card.active{border:2px solid var(--accent);padding:2px;background:#edf7f5}
+.op-select{display:flex;align-items:center;gap:7px;flex:1;min-width:0;border:0;background:transparent;text-align:left;padding:3px 4px}
+.op-index{font-size:.8rem;min-width:1.6em;text-align:center;color:#56717b}
+.op-label{font-size:.8rem;overflow-wrap:anywhere;min-width:0}
+.op-label small{display:block;font-size:.68rem;color:#56717b;word-break:break-word}
+.op-actions{display:flex;gap:3px}
+.op-actions button{min-width:30px}
+.remove{color:#ad2832}
+.piece-preview{display:grid;grid-template-columns:repeat(2,17px);grid-template-rows:repeat(2,17px);flex:none;align-self:center;isolation:isolate}
+.piece-cell{display:grid;place-items:center;position:relative}
+.piece-cell .puyo{width:16px;height:16px;min-width:0;min-height:0}
+.fixed-preview{width:34px;height:34px;flex:none;border-radius:7px;display:grid;place-items:center;background:#e7eff4;color:#3a6575;font-size:1.4rem}
+.operation-builder{background:#f3f8fa;border:1px solid var(--line);border-radius:10px;padding:10px}
+.piece-types,.piece-color-palette{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}
+.piece-types .selected{outline:2px solid var(--accent);background:#e1f6ef}
+.piece-color-palette .puyo{width:22px;height:22px}
+.piece-color-palette .palette-item{width:40px}
+.piece-builder-grid{display:grid;grid-template-columns:repeat(2,46px);gap:2px;margin:8px 0 12px;width:max-content}
+.piece-slot{width:46px;height:46px;display:grid;place-items:center;padding:0}
+.piece-slot.unused{background:#dae7ed;border-style:dashed;opacity:.65}
+.garbage-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.garbage-grid label{font-size:.8rem}
+.garbage-grid input{padding:.5rem}
+.operation-error{color:#a3232d;font-size:.83rem}
+.next{align-items:center}
+.board{isolation:isolate}
+.board .cell{position:relative;overflow:visible}
+.puyo{--joint-color:inherit}
+.puyo .joint{position:absolute;background:inherit;pointer-events:none;border-radius:20%;z-index:1}
+.puyo .joint.right{width:53%;height:63%;top:18.5%;right:-27%}
+.puyo .joint.down{width:63%;height:53%;left:18.5%;bottom:-27%}
+.linked-right{border-top-right-radius:30%;border-bottom-right-radius:30%;border-right-color:transparent}
+.linked-left{border-top-left-radius:30%;border-bottom-left-radius:30%;border-left-color:transparent}
+.linked-up{border-top-left-radius:30%;border-top-right-radius:30%;border-top-color:transparent}
+.linked-down{border-bottom-left-radius:30%;border-bottom-right-radius:30%;border-bottom-color:transparent}
+.c7{background:#663c29;border:2px solid #3f241a;border-radius:3px;box-shadow:inset 0 3px #b77953,inset 0 -3px #482d20}
+.c8{background:#cbe4f1;border:2px solid #395c75;border-radius:7px;box-shadow:inset 0 3px #fff,inset 0 -3px #83adc5}
+.c8::after{color:#173e5b;text-shadow:none}
+@media(max-width:760px){.operation-list{max-height:280px}.op-actions button{min-width:34px}.rule-fields{padding:8px}.operation-builder{padding:8px}}

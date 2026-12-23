@@ -1,0 +1,27 @@
+@using NazoPuyoWeb.Pages.Models
+@{
+    var cells=RulePresentation.PieceCells(Route,Token);
+}
+@if(cells.Length==4)
+{
+    <span class="piece-preview" aria-hidden="true">
+        @for(int i=0;i<4;i++)
+        {
+            var c=cells[i];
+            <span class="piece-cell">
+                @if(c>0){<span class="puyo @($"c{c}")">
+                    @if(i%2==0&&cells[i+1]==c){<span class="joint right"></span>}
+                    @if(i<2&&cells[i+2]==c){<span class="joint down"></span>}
+                </span>}
+            </span>
+        }
+    </span>
+}
+else
+{
+    <span class="fixed-preview" aria-hidden="true">@(Token=="R"?"↻":Token=="C"?"⇄":Token.StartsWith("O:")?"●":"…")</span>
+}
+@code {
+    [Parameter] public int Route {get;set;}
+    [Parameter,EditorRequired] public string Token {get;set;}="";
+}

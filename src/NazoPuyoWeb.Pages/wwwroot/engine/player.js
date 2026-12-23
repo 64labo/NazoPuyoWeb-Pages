@@ -1,3 +1,11 @@
+// Preserve ordinary keyboard navigation; suppress browser defaults only for
+// actual unmodified play commands handled by the Blazor board.
+document.addEventListener("keydown", e => {
+    if (!e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey &&
+        e.target instanceof Element && e.target.closest(".board.playing") &&
+        ["ArrowLeft","ArrowRight","ArrowDown","z","Z","x","X"," "].includes(e.key))
+        e.preventDefault();
+});
 let enginePromise;
 async function engine() {
     if (!enginePromise) enginePromise = (async () => {
