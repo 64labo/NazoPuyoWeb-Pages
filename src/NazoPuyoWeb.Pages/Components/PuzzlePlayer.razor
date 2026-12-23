@@ -25,25 +25,14 @@
                 <legend>ルール</legend>
                 <label for="drop-rule">落下ぷよルール</label>
                 <select id="drop-rule" value="@RulePresentation.Drop(spec)" @onchange="e=>SetRules(Int(e),RulePresentation.Board(spec))" disabled="@(playing||busy)">
-                    @for(int i=0;i<RulePresentation.Drops.Length;i++){<option value="@i" disabled="@(i==1&&RulePresentation.Board(spec)!=0)">@RulePresentation.Drops[i]</option>}
+                    @for(int i=0;i<RulePresentation.Drops.Length;i++){<option value="@i">@RulePresentation.Drops[i]</option>}
                 </select>
                 <label for="board-rule">盤面ルール</label>
                 <select id="board-rule" value="@RulePresentation.Board(spec)" @onchange="e=>SetRules(RulePresentation.Drop(spec),Int(e))" disabled="@(playing||busy)">
-                    @for(int i=0;i<RulePresentation.Boards.Length;i++){<option value="@i" disabled="@(i!=0&&RulePresentation.Drop(spec)==1)">@RulePresentation.Boards[i]</option>}
+                    @for(int i=0;i<RulePresentation.Boards.Length;i++){<option value="@i">@RulePresentation.Boards[i]</option>}
                 </select>
-                @if(RulePresentation.Board(spec)==0){
-                    <details class="rule-details">
-                        <summary>詳細設定</summary>
-                        <label class="small" for="rule-format">互換形式（元のシミュレーターの判定仕様）</label>
-                        <select id="rule-format" value="@spec.Route" @onchange="e=>SetFormat(Int(e))" disabled="@(playing||busy)">
-                            @if(RulePresentation.Drop(spec)==0){<option value="0">IPS</option><option value="3">Pon!通</option>}
-                            else{<option value="1">IPS Fever</option><option value="2">ぷよパーク（3個組）</option>}
-                        </select>
-                        <p class="small rule-note">URL読込時は自動設定されます。</p>
-                    </details>
-                }
-                @if(RulePresentation.Drop(spec)==1){<p class="small rule-note">特殊盤面との組み合わせは未対応です。</p>}
             </fieldset>
+            @if(ruleNotice is not null){<p class="small" role="note">@ruleNotice</p>}
             @if (spec.Route==3)
             {
                 <label class="check"><input type="checkbox" checked="@spec.AtLeast" @onchange="e=>Change(spec with {AtLeast=(bool)e.Value!})" disabled="@(playing||busy)"/> 目標連鎖数以上</label>
@@ -63,7 +52,7 @@
             }
             <div class="row numeric">
                 <label>目標値<input type="number" min="@(spec.Route==3?1:0)" max="@(spec.Route==3?19:63)" value="@spec.Target" @onchange="e=>Change(spec with {Target=Int(e)})" disabled="@(playing||busy||spec.Code==2)" /></label>
-                <label>消去連結数<input type="number" min="1" max="@(spec.Route==1?63:72)" value="@spec.GroupSize" @onchange="e=>Change(spec with {GroupSize=Int(e)})" disabled="@(playing||busy||spec.Route>=2)" /></label>
+                <label>消去連結数<input type="number" min="1" max="@(spec.Route==1?63:72)" value="@spec.GroupSize" @onchange="e=>Change(spec with {GroupSize=Int(e)})" disabled="@(playing||busy||spec.Route is 2 or 3)" /></label>
             </div>
             <div class="row actions">
                 <button @onclick="Share" disabled="@busy">共有URL作成</button>
@@ -97,7 +86,7 @@
                         int cell=ShownBoard[pos];
                         int col=x;
                         bool death=RulePresentation.IsDeathCell(spec,x,y);
-                        <button type="button" role="gridcell" tabindex="@(playing?-1:0)" class="cell @(y==12?"hidden-row":"") @(spec.Route==3&&spec.PonRule==3&&y<8?"water":"") @(playing&&col==selectedColumn?"selected-column":"")"
+                        <button type="button" role="gridcell" tabindex="@(playing?-1:0)" class="cell @(y==12?"hidden-row":"") @(RulePresentation.Board(spec)==1&&y<8?"water":"") @(playing&&col==selectedColumn?"selected-column":"")"
                                 disabled="@busy" data-death-cell="@(death?"true":"false")"
                                 title="@(death?(spec.Route is 1 or 2?"標準の死亡位置（互換形式では参考表示）":"死亡判定位置"):null)" @onclick="()=>ClickCell(pos)" @oncontextmenu="()=>EraseCell(pos)" @oncontextmenu:preventDefault="true"
                                 aria-label="@($"{x+1}列{y+1}段 {PuzzleSpec.Cells[cell]}")">
@@ -153,9 +142,9 @@
 </main>
 
 @code {
-    PuzzleSpec spec=PuzzleSpec.New();
+    PuzzleSpec spec=PuzzleSpec.New(4);
     string input="",status="盤面のぷよを選んで配置してください。";
-    string? share;
+    string? share,ruleNotice;
     bool playing,busy,won,dead;
     int palette=1,index,selectedColumn=2,selectedDirection,lastChains,mask;
     uint count;
@@ -175,11 +164,11 @@
         [30]="連鎖ちょうど",[31]="連鎖以上",[32]="連鎖ちょうど＋全消し",[33]="連鎖以上＋全消し",
         [40]="同時色数ちょうど",[41]="同時色数以上",[42]="同時個数ちょうど",[43]="同時個数以上",
         [44]="同時連結塊数ちょうど",[45]="同時連結塊数以上",[52]="個別塊サイズちょうど",[53]="個別塊サイズ以上"};
-    int[] Conditions=>spec.Route==0?PuzzleSpec.IpsCodes:spec.Route==1?[2,30,40]:[2];
+    int[] Conditions=>spec.Route==0||spec.Route>=4?PuzzleSpec.IpsCodes:spec.Route==1?[2,30,40]:[2];
     string GoalText=>spec.Route==3?$"{spec.Target}連鎖{(spec.AtLeast?"以上":"ちょうど")}":
         ConditionNames.TryGetValue(spec.Code,out var name)?(spec.Code==2?$"{Selectors[spec.Selector]} {name}":$"{name} {spec.Target}（{Selectors[spec.Selector]}）"):"未対応条件";
     string NextText=>spec.Operations.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries).ElementAtOrDefault(index)??"";
-    string DirectionText=>spec.Route==1?$"回転 {selectedDirection}":new[]{"上","右","下","左"}[selectedDirection%4];
+    string DirectionText=>spec.Route is 1 or 5?$"回転 {selectedDirection}":new[]{"上","右","下","左"}[selectedDirection%4];
     bool LegalSelection=>moves.Any(m=>m is not null&&m[0]==selectedColumn&&m[1]==selectedDirection);
     protected override void OnInitialized()
     {
@@ -189,23 +178,22 @@
             try{spec=PuzzleSpec.FromFragment(fragment);status="共有URLから問題を復元しました。";}catch(Exception e){status=e.Message;}
         }
     }
-    bool CellAllowed(int c)=>spec.Route switch {1=>c<8,3=>c is not (7 or 8),_=>true};
-    void SetOperations(string value)=>Change(spec with {Operations=value});
+    bool CellAllowed(int c)=>c is >=0 and <=9;
+    void SetOperations(string value){try{Change(RulePresentation.ChangeOperations(spec,value));}catch(FormatException e){status=e.Message;}}
     bool Connected(int pos,int dx,int dy){
         int x=pos%6+dx,y=pos/6+dy,c=ShownBoard[pos];
         return c is >=1 and <=5 && pos/6<12 && x is >=0 and <6 && y is >=0 and <12 && ShownBoard[y*6+x]==c;
     }
-    void Change(PuzzleSpec next){if(!playing&&!busy){spec=next;share=null;}}
+    void Change(PuzzleSpec next){
+        if(!playing&&!busy){
+            if(spec.Route<4&&next.Route>=4)ruleNotice="編集で拡張ルールに切り替わりました。取込元と判定が異なる場合があります。";
+            spec=next;share=null;
+        }
+    }
     void SetRules(int drop,int rule){
         if(playing||busy)return;
         rulesRevision++;
         try{Change(RulePresentation.Change(spec,drop,rule));palette=1;status="ルールを変更しました。";}
-        catch(FormatException e){status=e.Message;}
-    }
-    void SetFormat(int route){
-        if(playing||busy)return;
-        rulesRevision++;
-        try{Change(RulePresentation.ChangeFormat(spec,route));palette=1;status="互換形式を変更しました。";}
         catch(FormatException e){status=e.Message;}
     }
     async Task ClickCell(int pos)
@@ -213,14 +201,14 @@
         if(busy)return;
         if(playing){selectedColumn=pos%6;FixSelection();await Preview();return;}
         if(!CellAllowed(palette))return;
-        var b=(int[])spec.Board.Clone();b[pos]=palette;Change(spec with {Board=b});
+        var b=(int[])spec.Board.Clone();b[pos]=palette;Change(RulePresentation.ChangedCell(spec,b));
     }
     void EraseCell(int pos){if(!playing&&!busy){var b=(int[])spec.Board.Clone();b[pos]=0;Change(spec with {Board=b});}}
     void Clear()=>Change(spec with {Board=new int[78]});
     void Import()
     {
         if(busy)return;
-        try{var next=PuzzleImport.Import(input);playing=false;spec=next;share=null;status="問題を読み込みました。";}catch(Exception e){status="読込エラー："+e.Message;}
+        try{var next=PuzzleImport.Import(input);playing=false;spec=next;share=null;ruleNotice=null;status="問題を読み込みました。";}catch(Exception e){status="読込エラー："+e.Message;}
     }
     async Task Share()
     {
@@ -270,7 +258,7 @@
     async Task Rotate(int delta)
     {
         if(busy)return;
-        int n=spec.Route==1?5:4;
+        int n=spec.Route is 1 or 5?5:4;
         for(int i=1;i<n;i++){int d=(selectedDirection+delta*i+n*2)%n;
             if(moves.Any(m=>m is not null&&m[0]==selectedColumn&&m[1]==d)){selectedDirection=d;await Preview();break;}}
     }

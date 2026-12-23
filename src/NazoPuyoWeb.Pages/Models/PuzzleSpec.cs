@@ -14,7 +14,7 @@ public record PuzzleSpec(int Route, int[] Board, string Operations, int Code=30,
     public static readonly string[] PonRules = ["通常", "だいかいてん", "クロスかいてん", "水中"];
     public static readonly string[] Cells = ["空","赤","緑","青","黄","紫","おじゃま","壁","鉄","固"];
     public static PuzzleSpec New(int route=0) => new(route,new int[78],
-        route==1?"rr..":route==2?"H:r.rr":"rr",route==2?2:30,0,route==2?0:1);
+        route is 1 or 5?"rr..":route is 2 or 6?"H:r.rr":"rr",route is 2 or 6?2:30,0,route is 2 or 6?0:1);
     public PuzzleSpec Copy() => this with {Board=(int[])Board.Clone()};
     public static int Color(char c) => ".rgbyp".IndexOf(c);
     static int[] Colors(string s,int size,bool empty=false)
@@ -29,29 +29,30 @@ public record PuzzleSpec(int Route, int[] Board, string Operations, int Code=30,
         var tokens=Operations.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries);
         if(tokens.Length is <1 or >256 || Operations.Length>16384) throw new FormatException("操作数は1〜256です。");
         return tokens.Select(token=>{
-            if(Route is 0 or 1 && token.StartsWith("O:"))
+            if(Route is 0 or 1 or 4 or 5 or 6 && token.StartsWith("O:"))
             {
                 var counts=token[2..].Split(',').Select(int.Parse).ToArray();
                 if(counts.Length!=6||counts.Any(c=>c is <0 or >64))throw new FormatException("おじゃま投入は6列の0〜64個を指定");
                 return new[]{1}.Concat(counts).ToArray();
             }
-            if(Route is 0 or 1 && token.StartsWith("W:"))
+            if(Route is 0 or 1 or 4 or 5 or 6 && token.StartsWith("W:"))
             {
                 if(!int.TryParse(token[2..],out var n)||n is <0 or >64)throw new FormatException("待ち時間は0〜64");
                 return new[]{2};
             }
+            if(Route>=4 && token is "R" or "C")return new[]{token=="R"?4:5};
             if(Route==3 && token is "R" or "C")
             {
                 if(PonRule==0)throw new FormatException("Pon!通 通常は色ペアのみ");
                 return new[]{token=="R"?1:2};
             }
-            if(Route==1)
+            if(Route is 1 or 5)
             {
                 var c=Colors(token,4,true);
                 if(c[0]==0||c[1]==0)throw new FormatException("Feverは最初の2色が必須");
                 return new[]{0}.Concat(c).ToArray();
             }
-            if(Route==2)
+            if(Route is 2 or 6)
             {
                 if(!token.StartsWith("H:")&&!token.StartsWith("V:"))throw new FormatException("ぷよパークはH:またはV:の3個ぷよ");
                 var c=Colors(token[2..],4,true);
@@ -64,13 +65,14 @@ public record PuzzleSpec(int Route, int[] Board, string Operations, int Code=30,
     }
     public void Validate(bool settled=true)
     {
-        if(Route is <0 or >3 || Board is null||Board.Length!=78||Board.Any(c=>c is <0 or >9))
+        if(Route is <0 or >6 || Board is null||Board.Length!=78||Board.Any(c=>c is <0 or >9))
             throw new FormatException("盤面またはルールが不正");
         if(Operations is null||PonRule is <0 or >3||Selector is <0 or >7||Target is <0 or >63||GroupSize is <1 or >72)
             throw new FormatException("条件が不正");
-        if(Route==0&&!IpsCodes.Contains(Code)) throw new FormatException("IPSの未対応条件");
+        if((Route==0||Route>=4)&&!IpsCodes.Contains(Code)) throw new FormatException("IPSの未対応条件");
         if(Route==1&&(!new[]{2,30,40}.Contains(Code)||GroupSize>63||Board.Any(c=>c>=8)))throw new FormatException("Feverの未対応条件・セル");
         if(Route==2&&(Code!=2||Selector!=0||GroupSize!=4))throw new FormatException("ぷよパークは4連結・全消しのみ");
+        if(Route>=4&&PonRule is not (0 or 3))throw new FormatException("通常または水中を指定してください。");
         if(Route==3)
         {
             if(Code!=30||Selector!=0||Target is <1 or >19||GroupSize!=4||Board.Any(c=>c is 7 or 8))
