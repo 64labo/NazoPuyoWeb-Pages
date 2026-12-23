@@ -3,7 +3,7 @@
 document.addEventListener("keydown", e => {
     if (!e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey &&
         e.target instanceof Element && e.target.closest(".board.playing") &&
-        ["ArrowLeft","ArrowRight","ArrowDown","z","Z","x","X"," "].includes(e.key))
+        ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","z","Z","x","X"," "].includes(e.key))
         e.preventDefault();
 });
 let enginePromise;
@@ -42,7 +42,7 @@ window.nazoPlayer = {
         return JSON.parse(text);
     },
     focusPlay() { document.getElementById("play-panel")?.scrollIntoView({block:"start"}); document.querySelector("#play-panel .board")?.focus({preventScroll:true}); },
-    async animatePuyos(motion, duration, fromSpawn=false, waterEntry=false) {
+    async animatePuyos(motion, duration, fromSpawn=false, waterEntry=false, stageShift=0) {
         const board = document.querySelector(".board.playing");
         if (!board || !duration || typeof Element.prototype.animate !== "function") return;
         const items=[];
@@ -54,7 +54,7 @@ window.nazoPlayer = {
             if (!piece) continue;
             const target=cell.getBoundingClientRect();
             const spawn=fromSpawn&&fromRow>=13&&fromRow<=14
-              ?document.querySelector(`[data-spawn-pos="${(fromRow-13)*6+pos%6}"]`):null;
+              ?document.querySelector(`[data-spawn-pos="${(fromRow-13+stageShift)*6+pos%6}"]`):null;
             const dy=spawn?spawn.getBoundingClientRect().top-target.top
                 :(Math.floor(pos/6)-fromRow)*target.height;
             if(dy)items.push({piece,dy,pos,fromRow,height:target.height,delayDistance:0});

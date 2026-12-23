@@ -149,7 +149,7 @@
 .queue-label .queue-recorded-label{color:#6c7780;font-size:.68rem}
 .play-queue-item.recorded-future .recorded-action{color:#657987}
 
-/* The two extra rows are a display/control surface, not part of the field
+/* The three extra rows are a display/control surface, not part of the field
    or clear/death checks. Align their columns with the board exactly. */
 .spawn-space{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:3px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;background:#eef6f8;width:100%}
 .spawn-cell{display:grid;place-items:center;aspect-ratio:1;background:transparent;border:0;border-radius:0;padding:0;position:relative}
@@ -159,7 +159,8 @@
 .spawn-fixed{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-weight:700;color:#496875;font-size:.85rem}
 .board.playing.motion-entry{overflow:visible;position:relative;z-index:2}
 
-.board .cell:has(.ghost){cursor:alias}
+.board .cell:not(.fixed-garbage):has(.ghost){cursor:alias}
+.board .cell.fixed-garbage:has(.ghost){cursor:default}
 .board .ghost-occupied{position:absolute!important;z-index:2;inset:7.5%;pointer-events:none;opacity:.8}
 .board .cell:has(.ghost-occupied)>.puyo:not(.ghost){opacity:.18}
 .board .ghost-axis{outline:2px solid #2a5268}

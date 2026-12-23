@@ -88,18 +88,60 @@ public static class PlayAnimation
         return valid?cells:new int[12];
     }
 
+    // The physical two-row geometry is unchanged for settling and ghost
+    // identity. The display stage has three rows, centered on the pivot.
+    static int AxisRow(int route,int[] op,int direction)
+    {
+        bool big=route is 1 or 5&&op.Length==5&&op.Skip(1).Distinct().Count()==1;
+        return big?0:route is 1 or 2 or 5 or 6?direction is 1 or 2?1:0:direction==2?1:0;
+    }
+    public static int SpawnStageShift(int route,int[] op,int direction)=>1-AxisRow(route,op,direction);
+    public static int[] StageSpawn(int route,int[] op,int column,int direction)
+    {
+        var shape=Spawn(route,op,column,direction);
+        var stage=new int[18];
+        Array.Copy(shape,0,stage,6*SpawnStageShift(route,op,direction),shape.Length);
+        return stage;
+    }
+
     public static HashSet<int> GhostPositions(int route,int[] op,int column,int direction,int[] before,int[] entered)
     {
         var spawn=Spawn(route,op,column,direction);
         return Motion(before,entered,true,spawn).Where(m=>m[1]>=13).Select(m=>m[0]).ToHashSet();
     }
 
+    // Water previews show the contact position just above the floating
+    // stack, not the post-displacement landing position. This avoids
+    // overlapping the current field while keeping exactly the incoming
+    // pieces (including the pivot identity) from the authoritative motion.
+    public static (Dictionary<int,int> Cells,int? Axis) GhostDisplay(int route,int[] op,int column,int direction,int[] before,int[] entered,bool water)
+    {
+        var spawn=Spawn(route,op,column,direction);
+        var incoming=Motion(before,entered,true,spawn).Where(m=>m[1]>=13).ToArray();
+        var actualAxis=GhostAxis(route,op,column,direction,before,entered);
+        Dictionary<int,int> cells=[];
+        int? axis=null;
+        for(int x=0;x<6;x++)
+        {
+            int contact=8;
+            if(water)
+                for(int y=8;y<13;y++)if(before[y*6+x]!=0)contact=y+1;
+            foreach(var m in incoming.Where(m=>m[0]%6==x).OrderBy(m=>m[0]))
+            {
+                int display=water?6*(contact++)+x:m[0];
+                if(display>=78)continue;
+                cells[display]=entered[m[0]];
+                if(m[0]==actualAxis)axis=display;
+            }
+        }
+        return (cells,axis);
+    }
+
     public static int? GhostAxis(int route,int[] op,int column,int direction,int[] before,int[] entered)
     {
         var spawn=Spawn(route,op,column,direction);
         if(column is <0 or >5)return null;
-        bool big=route is 1 or 5&&op.Length==5&&op.Skip(1).Distinct().Count()==1;
-        int row=big?0:route is 1 or 2 or 5 or 6?direction is 1 or 2?1:0:direction==2?1:0;
+        int row=AxisRow(route,op,direction);
         int color=spawn[row*6+column];
         if(color==0)return null;
         foreach(var m in Motion(before,entered,true,spawn))
