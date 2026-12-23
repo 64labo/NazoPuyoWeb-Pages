@@ -13,7 +13,7 @@ public sealed class CardService
     // Host/X-Forwarded-Host from a request to create metadata or redirects.
     readonly Uri cardBase, playBase;
     const int MaxToken=3+(2095*4+2)/3;
-    const string RendererVersion="2";
+    const string RendererVersion="3";
     const string Script="location.replace(document.getElementById('play').href);";
     static readonly string ScriptHash=Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(Script)));
 

@@ -44,6 +44,23 @@ with open("browser-card-functions.log","w") as log:
             browser=p.chromium.launch(executable_path=os.environ["NAZO_CHROME"],headless=True)
             page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
             page.goto(play);page.locator("#import").wait_for(timeout=30000)
+            assert page.locator("#clear-color").count()==0
+            page.locator("#goal-target").fill("14");page.locator("#goal-target").blur()
+            page.get_by_text("ちょうど14連鎖する",exact=True).wait_for()
+            page.locator("#clear-condition").select_option("52")
+            page.locator("#goal-target").fill("5");page.locator("#goal-target").blur()
+            page.locator("#clear-color").select_option("1")
+            page.get_by_text("ちょうど5個つながった赤ぷよを消す",exact=True).wait_for()
+            page.locator("#clear-condition").select_option("31")
+            assert page.locator("#clear-color").count()==0
+            page.get_by_text("5連鎖以上する",exact=True).wait_for()
+            page.locator("#clear-condition").select_option("32")
+            assert page.locator("#clear-color").input_value()=="0"
+            page.get_by_text("ちょうど5連鎖して全消しする",exact=True).wait_for()
+            page.locator("#clear-condition").select_option("10")
+            assert page.locator("#clear-color").count()==0
+            page.locator("#clear-condition").select_option("40")
+            assert page.locator("#clear-color").count()==0
             page.locator("#import").fill("#p="+token);page.get_by_role("button",name="読み込む",exact=True).click()
             page.get_by_role("button",name="共有URL作成",exact=True).click()
             assert page.locator('input[readonly]').input_value()==play+"#p="+token
@@ -73,7 +90,7 @@ with open("browser-card-functions.log","w") as log:
             assert page.get_by_role("link",name="Xに投稿").count()==0
             # Landing 200 is raw metadata. JavaScript-enabled visitor enters
             # original Blazor play route, with identical puzzle and 2 operations.
-            with urllib.request.urlopen(card+"i/"+token+".png?v=2",timeout=10) as image:assert image.read(8)==b"\x89PNG\r\n\x1a\n"
+            with urllib.request.urlopen(card+"i/"+token+".png?v=3",timeout=10) as image:assert image.read(8)==b"\x89PNG\r\n\x1a\n"
             page.goto(card+"p/"+token);page.locator(".board.playing").wait_for(timeout=30000)
             assert page.url==play+"#p="+token
             assert page.locator(".play-queue-item").count()==2

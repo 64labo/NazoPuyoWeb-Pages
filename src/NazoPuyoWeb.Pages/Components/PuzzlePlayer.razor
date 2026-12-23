@@ -49,11 +49,11 @@ else
                     @foreach(var code in Conditions){<option value="@(code)">@ConditionNames[code]</option>}
                 </select>
             </label>
-            <label>対象色
-                <select id="clear-color" value="@spec.Selector" @onchange="e=>Change(spec with {Selector=Int(e)})" disabled="@(playing||busy||spec.Route==2||spec.Route==3&&spec.Code==30)">
+            @if(GoalPresentation.UsesSelector(spec)){<label>対象色
+                <select id="clear-color" value="@spec.Selector" @onchange="e=>Change(spec with {Selector=Int(e)})" disabled="@(playing||busy)">
                     @for(int i=0;i<Selectors.Length;i++){<option value="@i">@Selectors[i]</option>}
                 </select>
-            </label>
+            </label>}
             <div class="row numeric">
                 <label>目標値<input id="goal-target" type="number" min="@(spec.Route==3&&spec.Code!=2?1:0)" max="@(spec.Route==3?19:63)" value="@spec.Target" @onchange="e=>Change(spec with {Target=Int(e)})" disabled="@(playing||busy||spec.Code==2)" /></label>
                 @if(spec.GroupSize!=4){<label>消去連結数（取込値）<input readonly value="@spec.GroupSize" /></label>}
@@ -248,9 +248,9 @@ else
     int DisplayCode=>GoalPresentation.DisplayCode(spec);
     void SetCondition(int code)
     {
-        if(spec.Route!=3){Change(spec with {Code=code});return;}
+        if(spec.Route!=3){Change(spec with {Code=code,Selector=GoalPresentation.UsesSelector(code)&&GoalPresentation.UsesSelector(spec)?spec.Selector:0});return;}
         bool atLeast=code is 31 or 33;
-        Change(spec with {Code=atLeast?code-1:code,AtLeast=atLeast,Selector=code is 30 or 31?0:spec.Selector,Target=code==2?0:Math.Clamp(spec.Target,1,19)});
+        Change(spec with {Code=atLeast?code-1:code,AtLeast=atLeast,Selector=GoalPresentation.UsesSelector(code)&&GoalPresentation.UsesSelector(spec)?spec.Selector:0,Target=code==2?0:Math.Clamp(spec.Target,1,19)});
     }
     string GoalText=>GoalPresentation.Text(spec);
     string DirectionText=>spec.Route is 1 or 5?$"回転 {selectedDirection}":new[]{"上","右","下","左"}[selectedDirection%4];
