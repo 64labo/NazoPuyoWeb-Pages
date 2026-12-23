@@ -1,4 +1,4 @@
-# 謎ぷよ Studio
+# なぞぷよらぼ
 
 [ブラウザで開く](https://64labo.github.io/NazoPuyoWeb-Pages/)
 

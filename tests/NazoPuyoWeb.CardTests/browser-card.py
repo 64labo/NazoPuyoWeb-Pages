@@ -44,6 +44,7 @@ with open("browser-card-functions.log","w") as log:
             browser=p.chromium.launch(executable_path=os.environ["NAZO_CHROME"],headless=True)
             page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
             page.goto(play);page.locator("#import").wait_for(timeout=30000)
+            assert page.title()=="なぞぷよらぼ" and page.get_by_role("heading",name="なぞぷよらぼ",exact=True).count()==1
             assert page.locator("#clear-color").count()==0
             page.locator("#goal-target").fill("14");page.locator("#goal-target").blur()
             page.get_by_text("ちょうど14連鎖する",exact=True).wait_for()
@@ -95,6 +96,7 @@ with open("browser-card-functions.log","w") as log:
             assert page.url==play+"#p="+token
             assert page.locator(".play-queue-item").count()==2
             assert page.locator(".editor").count()==0
+            assert page.title()=="なぞぷよらぼ" and page.get_by_role("heading",name="なぞぷよらぼ",exact=True).count()==1
             assert not errors,errors
             nojs=browser.new_context(java_script_enabled=False).new_page()
             nojs.goto(card+"p/"+token);assert nojs.locator("#play").get_attribute("href")==play+"#p="+token
