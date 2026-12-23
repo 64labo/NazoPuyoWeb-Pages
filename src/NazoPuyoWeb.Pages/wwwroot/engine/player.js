@@ -42,25 +42,49 @@ window.nazoPlayer = {
         return JSON.parse(text);
     },
     focusPlay() { document.getElementById("play-panel")?.scrollIntoView({block:"start"}); document.querySelector("#play-panel .board")?.focus({preventScroll:true}); },
-    async animatePuyos(motion, duration) {
+    async animatePuyos(motion, duration, fromSpawn=false, waterEntry=false) {
         const board = document.querySelector(".board.playing");
         if (!board || !duration || typeof Element.prototype.animate !== "function") return;
-        const animations = [];
-        // One shared speed for all cells in this frame. A horizontal pair
-        // starts at the same row, stays together, and only separates after
-        // the shorter fall ends. Independent equal-duration easing would
-        // tear the pair apart as soon as it entered the field.
-        const maxRows = Math.max(1, ...motion.map(([pos,fromRow])=>Math.abs(Math.floor(pos/6)-fromRow)));
+        const items=[];
+        // Use actual pixel distances, including the narrow board border.
+        // This keeps both pieces aligned until the shorter trajectory ends.
         for (const [pos, fromRow] of motion) {
             const cell = board.querySelector(`[data-cell-pos="${pos}"]`);
             const piece = cell?.querySelector(".puyo");
             if (!piece) continue;
-            const dy = (Math.floor(pos / 6) - fromRow) * cell.getBoundingClientRect().height;
-            if (!dy) continue;
-            animations.push(piece.animate([{transform:`translateY(${dy}px)`},{transform:"translateY(0)"}],
-                {duration:duration*Math.abs(Math.floor(pos/6)-fromRow)/maxRows,easing:"linear",fill:"none"}));
+            const target=cell.getBoundingClientRect();
+            const spawn=fromSpawn&&fromRow>=13&&fromRow<=14
+              ?document.querySelector(`[data-spawn-pos="${(fromRow-13)*6+pos%6}"]`):null;
+            const dy=spawn?spawn.getBoundingClientRect().top-target.top
+                :(Math.floor(pos/6)-fromRow)*target.height;
+            if(dy)items.push({piece,dy,pos,fromRow,height:target.height,delayDistance:0});
         }
-        await Promise.all(animations.map(a=>a.finished.catch(()=>{})));
+        // New water pieces first reach the floating stack, then push that
+        // stack downward. Keep the old pieces at their starting positions
+        // until contact; thereafter everyone moves at the same speed.
+        if(waterEntry) {
+            for(let col=0;col<6;col++) {
+                const incoming=items.filter(x=>x.pos%6===col&&x.fromRow>=13).sort((a,b)=>a.pos-b.pos);
+                if(!incoming.length)continue;
+                const bottom=incoming[0], row=Math.floor(bottom.pos/6);
+                const below=items.find(x=>x.pos===bottom.pos-6&&x.fromRow<13&&x.dy<0);
+                if(!below)continue;
+                const shift=below.fromRow-(row-1);
+                const delay=Math.max(0,Math.abs(bottom.dy)-shift*bottom.height);
+                for(let pos=bottom.pos-6;pos>=0;pos-=6) {
+                    const old=items.find(x=>x.pos===pos&&x.fromRow<13&&x.dy<0);
+                    if(!old||old.fromRow-Math.floor(pos/6)!==shift)break;
+                    old.delayDistance=delay;
+                }
+            }
+        }
+        const maxDistance=Math.max(1,...items.map(x=>Math.abs(x.dy)+x.delayDistance));
+        if(fromSpawn)board.classList.add("motion-entry");
+        try {
+            const animations=items.map(({piece,dy,delayDistance})=>piece.animate([{transform:`translateY(${dy}px)`},{transform:"translateY(0)"}],
+                {duration:duration*Math.abs(dy)/maxDistance,delay:duration*delayDistance/maxDistance,easing:"linear",fill:delayDistance?"backwards":"none"}));
+            await Promise.all(animations.map(a=>a.finished.catch(()=>{})));
+        } finally { board.classList.remove("motion-entry"); }
     },
     async animateRotation(cross, duration) {
         const board = document.querySelector(".board.playing");
