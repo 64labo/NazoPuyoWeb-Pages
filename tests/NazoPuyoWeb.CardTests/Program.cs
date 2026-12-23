@@ -23,13 +23,27 @@ foreach(int route in new[]{4,5,6})foreach(int rule in new[]{0,3}){
     p.Board[10]=3;p.Board[11]=3;p.Board[72]=5;
     cases.Add(($"unified-{route}-{rule}",p));
 }
-foreach(int code in PuzzleSpec.IpsCodes)foreach(int selector in new[]{0,7}){
+foreach(int code in PuzzleSpec.IpsCodes)foreach(int selector in Enumerable.Range(0,8)){
     var p=PuzzleSpec.New(4) with {Code=code,Selector=selector,Target=63,GroupSize=72};
     cases.Add(($"goal-{code}-{selector}",p));
 }
 cases.Add(("max-size",PuzzleSpec.New(4) with {Operations=string.Join(" ",Enumerable.Repeat("O:64,64,64,64,64,64",256))}));
 cases.Add(("long",PuzzleSpec.New(4) with {Operations=string.Join(" ",Enumerable.Repeat("rr",26))}));
 cases.Add(("user",PuzzleSpec.FromFragment("#p=v2.AAUEAwGhIQQgEgQgBAJABEABQAEAAaP1")));
+var exact=PuzzleSpec.New(4) with {Target=14,Code=30,Selector=3};
+Assert(GoalPresentation.Text(exact)=="ちょうど14連鎖する"&&!GoalPresentation.UsesSelector(exact),"exact chains");
+Assert(GoalPresentation.Text(exact with {Code=31})=="14連鎖以上する","minimum chains");
+Assert(PuzzleSpec.FromFragment(exact.ShareFragment()).Selector==3,"legacy selector preserved");
+Assert(GoalPresentation.Text(exact with {Code=52,Target=5,Selector=1})=="ちょうど5個つながった赤ぷよを消す","exact connected group");
+Assert(GoalPresentation.Text(exact with {Code=53,Target=5,Selector=1})=="5個以上つながった赤ぷよを消す","minimum connected group");
+Assert(GoalPresentation.Text(exact with {Code=32,Selector=1})=="ちょうど14連鎖して赤ぷよをすべて消す","combined goal");
+foreach(int code in PuzzleSpec.IpsCodes)Assert(GoalPresentation.UsesSelector(code)==(code is not (10 or 11 or 30 or 31 or 40 or 41)),"selector visibility");
+foreach(int code in new[]{2,30,32})foreach(bool atLeast in new[]{false,true}){
+    if(code==2&&atLeast)continue;
+    var p=PuzzleSpec.New(3) with {Code=code,AtLeast=atLeast,Selector=code==30?0:1,Target=code==2?0:14};
+    cases.Add(($"pon-{code}-{atLeast}",p));
+}
+cases.Add(("chain-14",exact));
 var watch=Stopwatch.StartNew();
 foreach(var (name,p) in cases)
 {
@@ -39,7 +53,7 @@ foreach(var (name,p) in cases)
     string html=Encoding.UTF8.GetString(card.Body);
     Assert(html.Contains("summary_large_image")&&html.Contains(WebUtility.HtmlEncode(GoalPresentation.Text(p))),"goal/X markup");
     Assert(!html.Contains("Studio")&&!html.Contains("og:site_name"),"no branding in metadata");
-    Assert(html.Contains(".png?v=2"),"new cache key");
+    Assert(html.Contains(".png?v=3"),"new cache key");
     Assert(html.Contains("https://preview.example.test/i/"+token+".png")&&html.Contains("https://preview.example.test/p/"+token),"canonical");
     Assert(html.Contains("https://play.example.test/studio/#p="+token)&&html.Contains("id=\"play\""),"play fallback");
     Assert(!html.Contains("http-equiv=\"refresh\"")&&card.Headers.ContainsKey("Content-Security-Policy"),"HTML not crawler redirect");
