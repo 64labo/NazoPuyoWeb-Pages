@@ -1,0 +1,2 @@
+# Preserve Blazor fingerprinted JavaScript and integrity bytes.
+docs/_framework/*.js -text whitespace=cr-at-eol

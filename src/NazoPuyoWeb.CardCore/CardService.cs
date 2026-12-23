@@ -13,7 +13,7 @@ public sealed class CardService
     // Host/X-Forwarded-Host from a request to create metadata or redirects.
     readonly Uri cardBase, playBase;
     const int MaxToken=3+(2095*4+2)/3;
-    const string RendererVersion="1";
+    const string RendererVersion="2";
     const string Script="location.replace(document.getElementById('play').href);";
     static readonly string ScriptHash=Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(Script)));
 
@@ -64,16 +64,16 @@ public sealed class CardService
         if(head)return new(200,contentType,[],headers);
         if(image)return new(200,contentType,CardRenderer.Render(spec),headers);
         var canonical=new Uri(cardBase,"p/"+token).AbsoluteUri;
-        var imageUrl=new Uri(cardBase,"i/"+token+".png").AbsoluteUri;
+        var imageUrl=new Uri(cardBase,"i/"+token+".png?v="+RendererVersion).AbsoluteUri;
         var play=new UriBuilder(playBase){Fragment="p="+token}.Uri.AbsoluteUri;
-        string title="謎ぷよ Studio | "+GoalPresentation.Text(spec);
+        string title=GoalPresentation.Text(spec);
         string desc=$"{RulePresentation.Tokens(spec).Length}手の謎ぷよ。{RulePresentation.Drops[RulePresentation.Drop(spec)]} / {RulePresentation.Boards[RulePresentation.Board(spec)]}。";
         string html=$"""
             <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
             <title>{Escape(title)}</title>
             <link rel="canonical" href="{Escape(canonical)}">
             <meta property="og:type" content="website">
-            <meta property="og:site_name" content="謎ぷよ Studio">
+
             <meta property="og:title" content="{Escape(title)}">
             <meta property="og:description" content="{Escape(desc)}">
             <meta property="og:url" content="{Escape(canonical)}">

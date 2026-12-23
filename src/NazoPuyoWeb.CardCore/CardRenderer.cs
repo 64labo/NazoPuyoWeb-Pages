@@ -47,7 +47,8 @@ public static class CardRenderer
         canvas.Rect(0,0,Width,Height,0xEDF4F8);
         canvas.Rect(24,20,1152,560,White,22);
         canvas.Text("盤面",48,28,20,Muted);
-        const int bx=44,by=64,cell=39;
+        // Keep all meaningful content above the bottom 100 px reserved for the SNS title overlay.
+        const int bx=44,by=58,cell=33;
         canvas.Rect(bx-3,by-3,6*cell+6,13*cell+6,0x345067,5);
         bool water=RulePresentation.Board(spec)==1;
         for(int y=0;y<13;y++)for(int x=0;x<6;x++){
@@ -65,22 +66,20 @@ public static class CardRenderer
             bool Connected(int dx,int dy)=>c<=5&&y<12&&x+dx is >=0 and <6&&y+dy is >=0 and <12&&spec.Board[(y+dy)*6+x+dx]==c;
             Piece(canvas,c,bx+x*cell,by+(12-y)*cell,cell,Connected(0,1),Connected(1,0),Connected(0,-1),Connected(-1,0));
         }
-        const int rx=316;
-        canvas.Text("NAZO PUYO / STUDIO",rx,28,23,Accent);
-        canvas.Text("謎ぷよ Studio",rx,54,52,Ink);
+        const int rx=285;
         string rules=RulePresentation.Drops[RulePresentation.Drop(spec)]+" / "+RulePresentation.Boards[RulePresentation.Board(spec)];
         if(spec.Route==3&&spec.PonRule is 1 or 2)rules+=" / "+PuzzleSpec.PonRules[spec.PonRule];
-        canvas.Text(rules,rx,117,27,Muted);
-        canvas.Rect(rx,164,830,102,0xEDF7F5,14);
-        canvas.Text("クリア条件",rx+18,172,24,Accent);
+        canvas.Text(rules,rx,43,30,Muted);
+        canvas.Rect(rx,103,861,102,0xEDF7F5,14);
+        canvas.Text("クリア条件",rx+18,111,24,Accent);
         string goal=GoalPresentation.Text(spec);
-        canvas.TextFit(goal,rx+18,206,38,794,Ink);
+        canvas.TextFit(goal,rx+18,145,38,825,Ink);
         var tokens=RulePresentation.Tokens(spec);
-        canvas.Text($"操作列 {tokens.Length} 手　連結数 {spec.GroupSize}",rx,282,27,Ink);
-        const int cap=16; bool large=tokens.Length<=4; int columns=large?4:8,tileWidth=large?180:101,tileHeight=large?184:104;
+        canvas.Text(spec.GroupSize==4?$"操作列 {tokens.Length} 手":$"操作列 {tokens.Length} 手　連結数 {spec.GroupSize}",rx,218,27,Ink);
+        const int cap=16; bool large=tokens.Length<=4; int columns=large?4:8,tileWidth=large?180:101,tileHeight=large?174:96;
         int shown=Math.Min(cap,tokens.Length);
         for(int i=0;i<shown;i++){
-            int x=rx+(i%columns)*tileWidth,y=321+(i/columns)*tileHeight; int sz=large?52:31;
+            int x=rx+(i%columns)*tileWidth,y=257+(i/columns)*tileHeight; int sz=large?52:31;
             canvas.Rect(x,y,tileWidth-7,tileHeight-7,0xF2F7FA,9);
             canvas.Text((i+1).ToString(System.Globalization.CultureInfo.InvariantCulture),x+7,y+2,17,Muted);
             var token=tokens[i];
@@ -104,8 +103,8 @@ public static class CardRenderer
                 if(token.StartsWith("W:",StringComparison.Ordinal))canvas.Text(token[2..],x+(large?70:34),y+(large?110:63),large?26:16,Muted);
             }
         }
-        if(tokens.Length>cap) canvas.Text($"他 {tokens.Length-cap} 手（続きはプレイ画面）",rx,534,23,Muted);
-        else canvas.Text("プレイする →",rx,534,29,Accent);
+        if(tokens.Length>cap) canvas.Text($"他 {tokens.Length-cap} 手（続きはプレイ画面）",rx,459,23,Muted);
+
         return canvas.Png();
     }
 
