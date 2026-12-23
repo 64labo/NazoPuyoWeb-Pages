@@ -1,4 +1,4 @@
-# 謎ぷよ Studio の画像付き共有URL
+# なぞぷよらぼ の画像付き共有URL
 
 通常の GitHub Pages の共有URL（`#p=v2....`）はそのまま維持する。本番 Azure
 Functions のベースURLを設定すると、共有URL作成時に「X向け画像付きURL」が
