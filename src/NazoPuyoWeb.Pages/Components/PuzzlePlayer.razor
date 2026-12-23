@@ -91,15 +91,15 @@ else
             @if(playing)
             {
                 var spawn=CurrentSpawn;
-                <div class="spawn-space" role="group" aria-label="操作中のツモ">
+                <div class="spawn-space" role="group" aria-label="操作中のツモ（ぷよをタップで回転、空マスをタップで列移動、ぷよを下にスワイプで設置）" data-spawn-step="@index">
                     @for(int y=2;y>=0;y--)
                     {
                         for(int x=0;x<6;x++)
                         {
-                            int pos=y*6+x;int col=x;int color=spawn[pos];
+                            int pos=y*6+x;int color=spawn[pos];
                             <button @key="pos" type="button" tabindex="-1" class="spawn-cell" data-spawn-pos="@pos" data-spawn-color="@color"
-                                    aria-label="@($"操作スペース {x+1}列 {(color==0?"空":PuzzleSpec.Cells[color])}")"
-                                    @onclick="()=>SelectColumn(col)" disabled="@(busy||manualResult is not null||!LegalSelection)">
+                                    aria-label="@($"操作スペース {x+1}列{y+1}段 {(color==0?"空・列移動":PuzzleSpec.Cells[color]+"・右回転／下スワイプで設置")}")"
+                                    title="@(color>0?"タップで右回転／下スワイプで設置":"タップで列移動")" @onclick="()=>ClickSpawnCell(pos)" disabled="@(busy||manualResult is not null||!LegalSelection)">
                                 @if(color>0){<PuyoShape Color="color" Up="@(y<2&&spawn[pos+6]==color)" Down="@(y>0&&spawn[pos-6]==color)" Right="@(x<5&&spawn[pos+1]==color)" Left="@(x>0&&spawn[pos-1]==color)"/>}
                             </button>
                         }
@@ -167,7 +167,7 @@ else
                             <strong>@(selectedColumn+1)列 @DirectionText</strong>
                             <button @onclick="()=>Rotate(1)" disabled="@busy">↻</button><button @onclick="()=>Move(1)" disabled="@busy">→</button>
                         </div>
-                        <button class="primary wide" @onclick="Drop" disabled="@(busy||!LegalSelection)">設置</button>
+                        <button class="primary wide" data-play-drop="true" @onclick="Drop" disabled="@(busy||!LegalSelection)">設置</button>
                     }
                     else {<button class="primary wide" @onclick="Drop" disabled="@(busy||moves.Length==0)">操作を実行</button>}
                 }
@@ -334,6 +334,12 @@ else
         }
         if(!CellAllowed(palette))return;
         var b=(int[])spec.Board.Clone();b[pos]=palette;Change(RulePresentation.ChangedCell(spec,b));
+    }
+    async Task ClickSpawnCell(int pos)
+    {
+        if(!playing||busy||manualResult is not null||won||dead||!LegalSelection)return;
+        if(CurrentSpawn[pos]>0){await Rotate(1);return;}
+        await SelectColumn(pos%6);
     }
     async Task SelectColumn(int column)
     {
