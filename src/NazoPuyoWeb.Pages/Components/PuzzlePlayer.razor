@@ -124,8 +124,8 @@ else
                         bool axis=ghost&&ghostAxis==pos;
                         <button @key="pos" data-cell-pos="@pos" type="button" role="gridcell" tabindex="@(playing?-1:0)" class="cell @(FixedGarbageSelection?"fixed-garbage":"") @(y==12?"hidden-row":"") @(RulePresentation.Board(spec)==1&&y<8?"water":"") @(playing&&col==selectedColumn?"selected-column":"")"
                                 disabled="@(busy||manualResult is not null)" data-death-cell="@(death?"true":"false")"
-                                title="@(ghost?(FixedGarbageSelection?"おじゃま投入予定":axis?"軸ぷよ（クリックで回転）":"クリックで回転"):death?(spec.Route is 1 or 2?"標準の死亡位置（互換形式では参考表示）":"死亡判定位置"):null)" @onclick="()=>ClickCell(pos)" @oncontextmenu="()=>EraseCell(pos)" @oncontextmenu:preventDefault="true"
-                                aria-label="@($"{x+1}列{y+1}段 {PuzzleSpec.Cells[cell]}{(axis?" 軸ぷよ・回転":ghost?(FixedGarbageSelection?" おじゃま投入予定":" ゴースト・回転"):"")}")">
+                                title="@(ghost?(FixedGarbageSelection?"おじゃま投入予定（下スワイプで実行）":axis?"軸ぷよ（タップで回転／下スワイプで設置）":"タップで回転／下スワイプで設置"):death?(spec.Route is 1 or 2?"標準の死亡位置（互換形式では参考表示）":"死亡判定位置"):null)" @onclick="()=>ClickCell(pos)" @oncontextmenu="()=>EraseCell(pos)" @oncontextmenu:preventDefault="true"
+                                aria-label="@($"{x+1}列{y+1}段 {PuzzleSpec.Cells[cell]}{(axis?" 軸ぷよ・回転／下スワイプで設置":ghost?(FixedGarbageSelection?" おじゃま投入予定・下スワイプで実行":" ゴースト・回転／下スワイプで設置"):"")}")">
                             @if(death){<span class="death-mark" aria-hidden="true">×</span>}
                             @if(cell is >=1 and <=5){
                                 <PuyoShape Color="cell" Up="Connected(pos,0,1)" Right="Connected(pos,1,0)" Down="Connected(pos,0,-1)" Left="Connected(pos,-1,0)"/>
@@ -169,7 +169,7 @@ else
                         </div>
                         <button class="primary wide" data-play-drop="true" @onclick="Drop" disabled="@(busy||!LegalSelection)">設置</button>
                     }
-                    else {<button class="primary wide" @onclick="Drop" disabled="@(busy||moves.Length==0)">操作を実行</button>}
+                    else {<button class="primary wide" data-play-drop="true" @onclick="Drop" disabled="@(busy||moves.Length==0)">操作を実行</button>}
                 }
                 <div class="row actions">
                     <button @onclick="Undo" disabled="@(busy||manualResult is not null||index==0)">1手戻る</button>
