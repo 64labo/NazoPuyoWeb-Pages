@@ -6,6 +6,43 @@ document.addEventListener("keydown", e => {
         ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","z","Z","x","X"," "].includes(e.key))
         e.preventDefault();
 });
+// A tap remains a normal Blazor click; a downward gesture beginning on a
+// movable spawn piece calls the very same enabled Drop button. Do not turn a
+// drag into a second click (rotation or column movement) on release.
+let spawnGesture=null, suppressSpawnClick=false;
+document.addEventListener("pointerdown", e => {
+    suppressSpawnClick=false;
+    spawnGesture=null;
+    if(!e.isPrimary||e.button!==0||!(e.target instanceof Element))return;
+    const cell=e.target.closest(".spawn-cell:not(:disabled)");
+    const space=cell?.closest(".spawn-space");
+    if(!space)return;
+    spawnGesture={id:e.pointerId,x:e.clientX,y:e.clientY,space,
+        step:space.dataset.spawnStep,piece:cell.dataset.spawnColor!=="0"};
+},true);
+document.addEventListener("pointercancel", e => {
+    if(spawnGesture?.id===e.pointerId)spawnGesture=null;
+},true);
+document.addEventListener("pointerup", e => {
+    if(!spawnGesture||spawnGesture.id!==e.pointerId)return;
+    const g=spawnGesture;spawnGesture=null;
+    const dx=e.clientX-g.x,dy=e.clientY-g.y;
+    if(Math.hypot(dx,dy)<12)return;
+    suppressSpawnClick=true;
+    if(!g.piece||dy<36||Math.abs(dx)>dy*.6||
+        !g.space.isConnected||g.space.dataset.spawnStep!==g.step)return;
+    const drop=g.space.closest(".board-stage")?.querySelector("button[data-play-drop]");
+    if(drop&&!drop.disabled){
+        e.preventDefault();
+        drop.click();
+    }
+},true);
+document.addEventListener("click",e=>{
+    if(suppressSpawnClick&&e.isTrusted&&e.detail>0){
+        suppressSpawnClick=false;
+        e.preventDefault();e.stopImmediatePropagation();
+    }
+},true);
 let enginePromise;
 let rotationAnimations = [];
 async function engine() {
