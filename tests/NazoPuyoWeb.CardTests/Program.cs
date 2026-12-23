@@ -69,7 +69,26 @@ foreach(var (name,p) in cases)
     File.WriteAllBytes(Path.Combine(outDir,name+".png"),image.Body);
     passed++;
 }
+const string importBase="https://nazopuyo-card-64labo.azurewebsites.net/p/";
+foreach(var (name,spec) in cases){
+    var fragment=spec.ShareFragment();
+    var link=importBase+fragment[3..];
+    Assert(PuzzleImport.Import(link).ShareFragment()==fragment,"card import "+name);
+    Assert(PuzzleImport.Import(link+"?utm_source=x").ShareFragment()==fragment,"tracked card import "+name);
+    Assert(PuzzleImport.Import(fragment).ShareFragment()==fragment,"ordinary share import "+name);
+}
 var valid=cases.Last().Item2.ShareFragment()[3..];
+foreach(string invalid in new[]{importBase+"v1.bad",importBase+valid+"A",importBase+valid+"/",
+    importBase+valid+"#p="+valid,importBase+valid+".png",importBase+valid.Replace("v2.","v2.%41"),
+    "https://nazopuyo-card-64labo.azurewebsites.net/i/"+valid+".png",
+    "https://nazopuyo-card-64labo.azurewebsites.net.evil.test/p/"+valid,
+    "http://nazopuyo-card-64labo.azurewebsites.net/p/"+valid,
+    "https://nazopuyo-card-64labo.azurewebsites.net:444/p/"+valid,
+    "https://user@nazopuyo-card-64labo.azurewebsites.net/p/"+valid}){
+    try{_=PuzzleImport.Import(invalid);throw new Exception("Invalid card URL accepted: "+invalid);}
+    catch(FormatException){}
+}
+Console.WriteLine($"{cases.Count*3+11} card import cases");
 foreach(string bad in new[]{"", "v1.bad", "v2."+new string('A',2800), valid+"=",valid+"A", "v2.<script>", "v2.a/b", "v2.%22", "v2.日本語",valid[..^1]+(valid[^1]=='A'?"B":"A")})
 {
     Assert(service.Handle(bad,false).Status==404&&service.Handle(bad,true).Status==404,"invalid payload");

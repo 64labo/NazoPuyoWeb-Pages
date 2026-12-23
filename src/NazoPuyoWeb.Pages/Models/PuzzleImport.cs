@@ -131,6 +131,16 @@ public static class PuzzleImport
         if(input.StartsWith("#p="))return PuzzleSpec.FromFragment(input);
         if(Uri.TryCreate(input,UriKind.Absolute,out var uri)&&uri.Scheme is "https" or "http")
         {
+            // The X card link already contains the entire compact puzzle.
+            // Decode it locally; do not contact Azure or follow a redirect.
+            if(uri.Host=="nazopuyo-card-64labo.azurewebsites.net")
+            {
+                string cardPath=uri.AbsolutePath;
+                if(uri.Scheme!="https"||!uri.IsDefaultPort||uri.UserInfo.Length!=0||
+                    uri.Fragment.Length!=0||!cardPath.StartsWith("/p/v2.",StringComparison.Ordinal))
+                    throw new FormatException("画像付き問題URLが不正です");
+                return PuzzleSpec.FromFragment("#p="+cardPath[3..]);
+            }
             if(uri.Fragment.StartsWith("#p=")) return PuzzleSpec.FromFragment(uri.Fragment);
             string path=uri.AbsolutePath.ToLowerInvariant();
             if(path.EndsWith("/pn.html"))p=ReadIps(Uri.UnescapeDataString(uri.Query.TrimStart('?')),false);
