@@ -8,9 +8,14 @@ public static class RulePresentation
     public static readonly string[] Boards = ["通常", "水中"];
     public static int Drop(PuzzleSpec p) => p.Route is 1 or 2 or 5 or 6 ? 1 : 0;
     public static int Board(PuzzleSpec p) => (p.Route==3||p.Route>=4)&&p.PonRule==3?1:0;
+    // A normal board containing a fixed rotation uses both centre top-out
+    // columns throughout the puzzle. This internal engine flag is derived
+    // from the operation list and never changes the shared URL's field rule.
+    public static int EngineBoardRule(PuzzleSpec p)
+        => p.Route>=4&&p.PonRule==0&&Tokens(p).Any(t=>t is "R" or "C") ? 1 : p.PonRule;
     public static bool IsDeathCell(PuzzleSpec p,int x,int y)
         => Board(p)==1 ? y==8&&x is >=0 and <6
-         : y==11&&(x==2||x==3&&(Drop(p)==1||p.Route==3&&p.PonRule is 1 or 2));
+         : y==11&&(x==2||x==3&&(Drop(p)==1||p.Route==3&&p.PonRule is 1 or 2||p.Route>=4&&EngineBoardRule(p)==1));
     public static string Format(PuzzleSpec p) => p.Route switch {0=>"IPS",1=>"IPS Fever",2=>"ぷよパーク",3=>"Pon!通",_=>"共通拡張"};
     public static string[] Tokens(PuzzleSpec p) => p.Operations.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries);
     // Promote only when the user explicitly edits into an unsupported

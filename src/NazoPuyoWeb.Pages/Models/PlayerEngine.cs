@@ -15,6 +15,6 @@ public class EngineResult
 public sealed class PlayerEngine(IJSRuntime js)
 {
     public ValueTask<EngineResult> Run(int command,PuzzleSpec spec,int[] board,int[] op,int[]? move=null,int mask=0,uint count=0)
-        => js.InvokeAsync<EngineResult>("nazoPlayer.run",command,spec.Route,spec.PonRule,spec.GroupSize,spec.Code,
+        => js.InvokeAsync<EngineResult>("nazoPlayer.run",command,spec.Route,RulePresentation.EngineBoardRule(spec),spec.GroupSize,spec.Code,
             spec.Selector,spec.Target,spec.AtLeast,mask,count,board,op,move);
 }

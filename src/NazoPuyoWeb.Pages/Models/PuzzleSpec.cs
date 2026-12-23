@@ -90,7 +90,8 @@ public record PuzzleSpec(int Route, int[] Board, string Operations, int Code=30,
         }
         _=ParseOperations();
     }
-    public string ShareFragment()
+    public string ShareFragment()=>CompactShare.Encode(this);
+    public string LegacyShareFragment()
     {
         Validate();
         var canonical=this with {Operations=string.Join(" ",Operations.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries))};
@@ -101,6 +102,7 @@ public record PuzzleSpec(int Route, int[] Board, string Operations, int Code=30,
     }
     public static PuzzleSpec FromFragment(string raw)
     {
+        if(raw.StartsWith("#p=v2.",StringComparison.Ordinal))return CompactShare.Decode(raw);
         if(!raw.StartsWith("#p=v1.")||raw.Length>32768)throw new FormatException("共有URL形式が不正");
         var b64=raw[6..].Replace('-','+').Replace('_','/');
         b64=b64.PadRight((b64.Length+3)/4*4,'=');

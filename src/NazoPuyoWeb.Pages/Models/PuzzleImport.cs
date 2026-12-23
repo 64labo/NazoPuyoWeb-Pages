@@ -120,10 +120,10 @@ public static class PuzzleImport
     {
         if(string.IsNullOrWhiteSpace(input)||input.Length>32768)throw new FormatException("URLが空または長すぎます");
         input=input.Trim();PuzzleSpec p;
-        if(input.StartsWith("#p=v1."))return PuzzleSpec.FromFragment(input);
+        if(input.StartsWith("#p="))return PuzzleSpec.FromFragment(input);
         if(Uri.TryCreate(input,UriKind.Absolute,out var uri)&&uri.Scheme is "https" or "http")
         {
-            if(uri.Fragment.StartsWith("#p=v1.")) return PuzzleSpec.FromFragment(uri.Fragment);
+            if(uri.Fragment.StartsWith("#p=")) return PuzzleSpec.FromFragment(uri.Fragment);
             string path=uri.AbsolutePath.ToLowerInvariant();
             if(path.EndsWith("/pn.html"))p=ReadIps(Uri.UnescapeDataString(uri.Query.TrimStart('?')),false);
             else if(path.EndsWith("/pfn.html"))p=ReadIps(Uri.UnescapeDataString(uri.Query.TrimStart('?')),true);
