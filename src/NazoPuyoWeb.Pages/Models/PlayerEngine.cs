@@ -4,6 +4,8 @@ namespace NazoPuyoWeb.Pages.Models;
 public class EngineResult
 {
     public int[][]? Frames {get;set;}
+    public int[]? RotationSource {get;set;}
+    public int[]? RotatedBoard {get;set;}
     public int[] Board {get;set;}=[];
     public int[]?[]? Moves {get;set;}
     public int Chains {get;set;}

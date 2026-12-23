@@ -76,7 +76,7 @@
                     }
                 </div>
             }
-            <div class="board @(playing?"playing":"")" tabindex="0" @onkeydown="KeyDown" role="grid" aria-label="6列13段">
+            <div class="board @(playing?"playing":"")" @ref="boardElement" tabindex="0" @onkeydown="KeyDown" role="grid" aria-label="6列13段">
                 @for(int y=12;y>=0;y--)
                 {
                     for(int x=0;x<6;x++)
@@ -86,7 +86,7 @@
                         int col=x;
                         bool death=RulePresentation.IsDeathCell(spec,x,y);
                         <button @key="pos" data-cell-pos="@pos" type="button" role="gridcell" tabindex="@(playing?-1:0)" class="cell @(y==12?"hidden-row":"") @(RulePresentation.Board(spec)==1&&y<8?"water":"") @(playing&&col==selectedColumn?"selected-column":"")"
-                                disabled="@busy" data-death-cell="@(death?"true":"false")"
+                                disabled="@(busy||manualResult is not null)" data-death-cell="@(death?"true":"false")"
                                 title="@(death?(spec.Route is 1 or 2?"標準の死亡位置（互換形式では参考表示）":"死亡判定位置"):null)" @onclick="()=>ClickCell(pos)" @oncontextmenu="()=>EraseCell(pos)" @oncontextmenu:preventDefault="true"
                                 aria-label="@($"{x+1}列{y+1}段 {PuzzleSpec.Cells[cell]}")">
                             @if(death){<span class="death-mark" aria-hidden="true">×</span>}
@@ -107,13 +107,20 @@
             {
                 <div class="animation-controls">
                     <label for="animation-speed">速度</label>
-                    <select id="animation-speed" @bind="animationSpeed" disabled="@busy">
-                        <option value="0">なし</option><option value="1">速い</option><option value="2">標準</option><option value="3">ゆっくり</option>
+                    <select id="animation-speed" @bind="animationSpeed" disabled="@(busy||manualResult is not null)">
+                        <option value="0">なし</option><option value="1">速い</option><option value="2">標準</option><option value="3">ゆっくり</option><option value="4">逐次実行</option>
                     </select>
-                    <label class="check"><input id="smooth-fall" type="checkbox" @bind="smoothFall" disabled="@(busy||animationSpeed==0)"/> なめらか落下</label>
+                    <label class="check"><input id="smooth-fall" type="checkbox" @bind="smoothFall" disabled="@(busy||animationSpeed is 0 or 4||manualResult is not null)"/> なめらか落下</label>
                 </div>
                 <div class="progress">@($"操作 {index}/{ops.Length} ・ {lastChains}連鎖") <strong>@(won?"クリア！":dead?"ゲームオーバー":index>=ops.Length?"不成立":"")</strong></div>
-                @if(index<ops.Length&&!won&&!dead)
+                @if(manualResult is not null)
+                {
+                    <div class="row actions">
+                        <button class="primary wide" @onclick="AdvanceManual" disabled="@busy">次の動作</button>
+                        <button @onclick="CancelManual" disabled="@busy">この手を取り消す</button>
+                    </div>
+                }
+                else if(index<ops.Length&&!won&&!dead)
                 {
                     @if(moves.Any(m=>m is not null))
                     {
@@ -127,10 +134,10 @@
                     else {<button class="primary wide" @onclick="Drop" disabled="@(busy||moves.Length==0)">操作を実行</button>}
                 }
                 <div class="row actions">
-                    <button @onclick="Undo" disabled="@(busy||index==0)">1手戻る</button>
-                    <button @onclick="Redo" disabled="@(busy||index>=history.Count-1)">1手進む</button>
-                    <button @onclick="Restart" disabled="@busy">最初から</button>
-                    <button @onclick="Edit" disabled="@busy">編集へ</button>
+                    <button @onclick="Undo" disabled="@(busy||manualResult is not null||index==0)">1手戻る</button>
+                    <button @onclick="Redo" disabled="@(busy||manualResult is not null||index>=history.Count-1)">1手進む</button>
+                    <button @onclick="Restart" disabled="@(busy||manualResult is not null)">最初から</button>
+                    <button @onclick="Edit" disabled="@(busy||manualResult is not null)">編集へ</button>
                 </div>
             }
             <p class="status" role="status">@status</p>
@@ -149,16 +156,17 @@
                         <ol class="play-queue-list">
                             @for(int i=0;i<tokens.Length;i++)
                             {
-                                int number=i+1;string token=tokens[i];bool placed=i<index;bool current=i==index&&!won&&!dead;
-                                var move=placed?history[number].Move:null;
-                                <li @key="i" class="play-queue-item @(placed?"placed":current?"current":"upcoming")" data-step="@number" data-placed="@(placed?"true":"false")" aria-current="@(current?"step":null)">
+                                int number=i+1;string token=tokens[i];bool placed=i<index;bool recorded=number<history.Count;bool current=i==index&&!won&&!dead;
+                                var move=recorded?history[number].Move:null;
+                                <li @key="i" class="play-queue-item @(placed?"placed":current?"current":"upcoming") @(recorded&&!placed?"recorded-future":"")" data-step="@number" data-placed="@(placed?"true":"false")" data-recorded="@(recorded?"true":"false")" aria-current="@(current?"step":null)">
                                     <span class="op-index">@number</span>
                                     <PiecePreview Route="spec.Route" Token="@RecordedPiece(token,move)"/>
                                     <span class="queue-label">
                                         @if(current){<small class="queue-current-label">▶ 現在</small>}
-                                        @if(placed)
+                                        @if(recorded)
                                         {
-                                            <strong class="recorded-action" title="@RecordedActionTitle(token,move)">@RecordedAction(token,move)</strong>
+                                            @if(!placed){<small class="queue-recorded-label">以前の操作</small>}
+                                            <strong class="recorded-action" title="@((placed?"実行済み：":"以前の操作：")+RecordedActionTitle(token,move))">@RecordedAction(token,move,placed)</strong>
                                         }
                                         else if(!current || !token.StartsWith("O:")){<strong>@RulePresentation.Label(spec.Route,token)</strong>}
                                         @if(token.StartsWith("O:")){<small>@token[2..]</small>}
@@ -186,6 +194,9 @@
     int[]?[] moves=[];
     int[]? preview;
     int previewRevision, rulesRevision, queueFocusIndex=-1;
+    ElementReference boardElement;
+    EngineResult? manualResult;int[]? manualMove;
+    List<(int[] Board,string Label)> manualFrames=[];int manualNext;
     int animationSpeed=2; bool smoothFall=true;
     record Snapshot(int[] Board,int Mask,uint Count,int Chains,bool Dead,bool Won,int[]? Move=null);
     List<Snapshot> history=[];
@@ -213,10 +224,10 @@
     string DirectionText=>spec.Route is 1 or 5?$"回転 {selectedDirection}":new[]{"上","右","下","左"}[selectedDirection%4];
     bool IsBigFever(string token)=>spec.Route is 1 or 5&&token.Length==4&&token.All(c=>c==token[0]);
     string RecordedPiece(string token,int[]? move)=>move is not null&&IsBigFever(token)?new string(".rgbyp"[move[1]+1],4):token;
-    string RecordedAction(string token,int[]? move)=>move is null?$"✓ {RulePresentation.Label(spec.Route,token)}":
+    string RecordedAction(string token,int[]? move,bool placed)=>move is null?$"{(placed?"✓":"↪")} {RulePresentation.Label(spec.Route,token)}":
         IsBigFever(token)?$"{move[0]+1} {PuzzleSpec.Cells[move[1]+1]}":
         spec.Route is 1 or 5?$"{move[0]+1} 回{move[1]}":$"{move[0]+1} {new[]{"↑","→","↓","←"}[move[1]]}";
-    string RecordedActionTitle(string token,int[]? move)=>move is null?$"{RulePresentation.Label(spec.Route,token)} 実行済み":
+    string RecordedActionTitle(string token,int[]? move)=>move is null?RulePresentation.Label(spec.Route,token):
         IsBigFever(token)?$"{move[0]+1}列 {PuzzleSpec.Cells[move[1]+1]}でかぷよ":
         spec.Route is 1 or 5?$"{move[0]+1}列 回転 {move[1]}":$"{move[0]+1}列 {new[]{"上","右","下","左"}[move[1]]}";
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -238,6 +249,14 @@
             try{spec=PuzzleSpec.FromFragment(fragment);status="共有URLから問題を復元しました。";}catch(Exception e){status=e.Message;}
         }
     }
+    async Task FocusBoard()
+    {
+        // Restore play focus after activating game controls, not while the
+        // user is tabbing or editing a form. Prevent scrolling the page.
+        if(!playing)return;
+        try{await boardElement.FocusAsync(preventScroll:true);}
+        catch(JSException){/* Focus assistance cannot affect the game. */}
+    }
     bool CellAllowed(int c)=>c is >=0 and <=9;
     void SetOperations(string value){try{Change(RulePresentation.ChangeOperations(spec,value));}catch(FormatException e){status=e.Message;}}
     bool Connected(int pos,int dx,int dy){
@@ -258,8 +277,8 @@
     }
     async Task ClickCell(int pos)
     {
-        if(busy)return;
-        if(playing){selectedColumn=pos%6;FixSelection();await Preview();return;}
+        if(busy||manualResult is not null)return;
+        if(playing){selectedColumn=pos%6;FixSelection();await FocusBoard();await Preview();return;}
         if(!CellAllowed(palette))return;
         var b=(int[])spec.Board.Clone();b[pos]=palette;Change(RulePresentation.ChangedCell(spec,b));
     }
@@ -283,13 +302,13 @@
     async Task Start()
     {
         if(busy)return;busy=true;
-        try{spec.Validate();ops=spec.ParseOperations();playing=true;await RestartCore();await JS.InvokeVoidAsync("nazoPlayer.focusPlay");}
+        try{spec.Validate();ops=spec.ParseOperations();playing=true;history=[new((int[])spec.Board.Clone(),0,0,0,false,false)];await RestartCore();await JS.InvokeVoidAsync("nazoPlayer.focusPlay");}
         catch(Exception e){playing=false;status=e.Message;}finally{busy=false;}
     }
-    async Task Restart(){if(busy)return;busy=true;try{await RestartCore();}finally{busy=false;}}
+    async Task Restart(){if(busy||manualResult is not null)return;busy=true;try{await FocusBoard();await RestartCore();}finally{busy=false;}}
     async Task RestartCore()
     {
-        history=[new((int[])spec.Board.Clone(),0,0,0,false,false)];index=0;ApplySnapshot();status="配置を選び、設置してください。";await LoadMoves();
+        index=0;ApplySnapshot();status="配置を選び、設置してください。";await LoadMoves();
     }
     void ApplySnapshot()
     {
@@ -310,17 +329,19 @@
     }
     async Task Move(int delta)
     {
-        if(busy)return;
+        if(busy||manualResult is not null)return;
         var m=moves.Where(m=>m is not null&&(delta<0?m![0]<selectedColumn:m![0]>selectedColumn))
             .OrderBy(m=>Math.Abs(m![0]-selectedColumn)).ThenBy(m=>Math.Abs(m![1]-selectedDirection)).FirstOrDefault();
-        if(m is not null){selectedColumn=m[0];selectedDirection=m[1];await Preview();}
+        if(m is not null){selectedColumn=m[0];selectedDirection=m[1];await FocusBoard();await Preview();}
+        else await FocusBoard();
     }
     async Task Rotate(int delta)
     {
-        if(busy)return;
+        if(busy||manualResult is not null)return;
         int n=spec.Route is 1 or 5?5:4;
         for(int i=1;i<n;i++){int d=(selectedDirection+delta*i+n*2)%n;
-            if(moves.Any(m=>m is not null&&m[0]==selectedColumn&&m[1]==d)){selectedDirection=d;await Preview();break;}}
+            if(moves.Any(m=>m is not null&&m[0]==selectedColumn&&m[1]==d)){selectedDirection=d;await FocusBoard();await Preview();return;}}
+        await FocusBoard();
     }
     async Task Preview()
     {
@@ -333,17 +354,34 @@
         }
         catch { /* blocked preview leaves the valid-move controls available */ }
     }
-    async Task ShowFrames(int[][] frames,string token)
+    List<(int[] Board,string Label)> TurnFrames(EngineResult result,string token)
+    {
+        var list=new List<(int[] Board,string Label)>();
+        if(result.RotatedBoard is not null)list.Add((result.RotatedBoard,"回転"));
+        var frames=result.Frames??[];
+        for(int i=0;i<frames.Length;i++)
+            list.Add((frames[i],i==0?result.RotatedBoard is not null?"回転後の落下":RulePresentation.Label(spec.Route,token):i%2==1?"消去":"落下"));
+        if(list.Count==0)list.Add((result.Board,"設置"));
+        return list;
+    }
+    async Task ShowFrames(EngineResult result,string token)
     {
         if(animationSpeed==0)return;
         int pause=animationSpeed switch {1=>55,3=>230,_=>110};
         int duration=animationSpeed switch {1=>105,3=>440,_=>220};
+        if(result.RotationSource is not null&&result.RotatedBoard is not null)
+        {
+            board=result.RotationSource;await InvokeAsync(StateHasChanged);
+            try{await JS.InvokeVoidAsync("nazoPlayer.animateRotation",token=="C",animationSpeed switch {1=>160,3=>640,_=>320});}
+            catch(JSException){/* Rotation animation is display-only. */}
+            board=result.RotatedBoard;await InvokeAsync(StateHasChanged);
+            try{await JS.InvokeVoidAsync("nazoPlayer.finishRotation");}catch(JSException){}
+        }
+        var frames=result.Frames??[];
         for(int i=0;i<frames.Length;i++)
         {
-            // Frame zero is the settled placement; subsequent pairs are the
-            // erased and settled boards. Rotation is not pure vertical motion.
-            bool first=i==0&&token is not ("R" or "C");
-            bool gravity=i>0&&i%2==0;
+            bool first=i==0&&result.RotatedBoard is null;
+            bool gravity=i==0&&result.RotatedBoard is not null||i>0&&i%2==0;
             var motion=smoothFall&&(first||gravity)?PlayAnimation.Motion(board,frames[i],first):[];
             board=frames[i];
             await InvokeAsync(StateHasChanged);
@@ -353,30 +391,81 @@
             await Task.Delay(pause);
         }
     }
+    void ClearManual(){manualResult=null;manualMove=null;manualFrames=[];manualNext=0;}
+    async Task AdvanceManual()
+    {
+        if(busy||manualResult is null)return;
+        busy=true;
+        try
+        {
+            await FocusBoard();
+            var frame=manualFrames[manualNext++];board=frame.Board;
+            if(manualNext>=manualFrames.Count)
+            {
+                var result=manualResult;var move=manualMove;ClearManual();
+                await CommitTurn(result,move);
+            }
+            else status=$"逐次実行 {manualNext}/{manualFrames.Count}：{frame.Label}";
+        }
+        catch(Exception e){ClearManual();ApplySnapshot();status=e.Message;await LoadMoves();}
+        finally{busy=false;}
+    }
+    async Task CancelManual()
+    {
+        if(busy||manualResult is null)return;
+        busy=true;try{await FocusBoard();ClearManual();ApplySnapshot();status="この手の逐次実行を取り消しました。";await LoadMoves();}
+        finally{busy=false;}
+    }
     async Task Drop()
     {
-        if(busy||!playing||won||dead||index>=ops.Length)return;
+        if(busy||manualResult is not null||!playing||won||dead||index>=ops.Length)return;
         int[]? move=moves.Any(m=>m is null)?null:LegalSelection?[selectedColumn,selectedDirection]:null;
         if(move is null&&!moves.Any(m=>m is null))return;
         busy=true;preview=null;previewRevision++;
         try
         {
+            await FocusBoard();
             var result=await Engine.Run(1,spec,board,ops[index],move,mask,count);
-            if(result.Frames is not null)await ShowFrames(result.Frames,RulePresentation.Tokens(spec)[index]);
-            if(history.Count>index+1)history.RemoveRange(index+1,history.Count-index-1);
-            history.Add(new(result.Board,result.Mask,result.Count,result.Chains,result.Dead,result.Won,move));index++;ApplySnapshot();
-            status=won?"クリアしました！":dead?"ゲームオーバー":index>=ops.Length?"操作列終了・条件未達成":$"{lastChains}連鎖";
-            await LoadMoves();
+            string token=RulePresentation.Tokens(spec)[index];
+            if(animationSpeed==4)
+            {
+                var frames=TurnFrames(result,token);
+                if(frames.Count>1)
+                {
+                    manualResult=result;manualMove=move;manualFrames=frames;manualNext=1;
+                    board=frames[0].Board;status=$"逐次実行 1/{frames.Count}：{frames[0].Label}";
+                    return;
+                }
+            }
+            else await ShowFrames(result,token);
+            await CommitTurn(result,move);
         }
         catch(Exception e){ApplySnapshot();status=e.Message;}
         finally{busy=false;}
     }
-    async Task Undo(){if(index>0&&!busy){busy=true;try{index--;ApplySnapshot();status="1手戻りました。";await LoadMoves();}finally{busy=false;}}}
-    async Task Redo(){if(index<history.Count-1&&!busy){busy=true;try{index++;ApplySnapshot();status="1手進みました。";await LoadMoves();}finally{busy=false;}}}
-    void Edit(){if(!busy){playing=false;preview=null;previewRevision++;status="問題を編集できます。";}}
+    async Task CommitTurn(EngineResult result,int[]? move)
+    {
+        var next=new Snapshot(result.Board,result.Mask,result.Count,result.Chains,result.Dead,result.Won,move);
+        if(index+1>=history.Count||!SameSnapshot(history[index+1],next))
+        {
+            if(history.Count>index+1)history.RemoveRange(index+1,history.Count-index-1);
+            history.Add(next);
+        }
+        index++;ApplySnapshot();
+        status=won?"クリアしました！":dead?"ゲームオーバー":index>=ops.Length?"操作列終了・条件未達成":$"{lastChains}連鎖";
+        await LoadMoves();
+    }
+    static bool SameSnapshot(Snapshot a,Snapshot b)=>
+        a.Mask==b.Mask&&a.Count==b.Count&&a.Chains==b.Chains&&a.Dead==b.Dead&&a.Won==b.Won
+        &&a.Board.SequenceEqual(b.Board)
+        &&(a.Move is null?b.Move is null:b.Move is not null&&a.Move.SequenceEqual(b.Move));
+    async Task Undo(){if(index>0&&!busy&&manualResult is null){busy=true;try{await FocusBoard();index--;ApplySnapshot();status="1手戻りました。";await LoadMoves();}finally{busy=false;}}}
+    async Task Redo(){if(index<history.Count-1&&!busy&&manualResult is null){busy=true;try{await FocusBoard();index++;ApplySnapshot();status="1手進みました。";await LoadMoves();}finally{busy=false;}}}
+    void Edit(){if(!busy&&manualResult is null){playing=false;preview=null;previewRevision++;status="問題を編集できます。";}}
     async Task KeyDown(KeyboardEventArgs e)
     {
         if(!playing||busy||e.CtrlKey||e.MetaKey||e.AltKey||e.ShiftKey)return;
+        if(manualResult is not null){if(e.Key is " " or "ArrowDown")await AdvanceManual();return;}
         switch(e.Key){case "ArrowLeft":await Move(-1);break;case "ArrowRight":await Move(1);break;case "z":case "Z":await Rotate(-1);break;case "x":case "X":await Rotate(1);break;case " ":case "ArrowDown":await Drop();break;}
     }
 }

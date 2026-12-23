@@ -7,6 +7,7 @@ document.addEventListener("keydown", e => {
         e.preventDefault();
 });
 let enginePromise;
+let rotationAnimations = [];
 async function engine() {
     if (!enginePromise) enginePromise = (async () => {
         const response = await fetch(new URL("engine/puyo-player.wasm", document.baseURI));
@@ -45,6 +46,11 @@ window.nazoPlayer = {
         const board = document.querySelector(".board.playing");
         if (!board || !duration || typeof Element.prototype.animate !== "function") return;
         const animations = [];
+        // One shared speed for all cells in this frame. A horizontal pair
+        // starts at the same row, stays together, and only separates after
+        // the shorter fall ends. Independent equal-duration easing would
+        // tear the pair apart as soon as it entered the field.
+        const maxRows = Math.max(1, ...motion.map(([pos,fromRow])=>Math.abs(Math.floor(pos/6)-fromRow)));
         for (const [pos, fromRow] of motion) {
             const cell = board.querySelector(`[data-cell-pos="${pos}"]`);
             const piece = cell?.querySelector(".puyo");
@@ -52,9 +58,45 @@ window.nazoPlayer = {
             const dy = (Math.floor(pos / 6) - fromRow) * cell.getBoundingClientRect().height;
             if (!dy) continue;
             animations.push(piece.animate([{transform:`translateY(${dy}px)`},{transform:"translateY(0)"}],
-                {duration,easing:"cubic-bezier(.36,.04,.72,1)",fill:"none"}));
+                {duration:duration*Math.abs(Math.floor(pos/6)-fromRow)/maxRows,easing:"linear",fill:"none"}));
         }
         await Promise.all(animations.map(a=>a.finished.catch(()=>{})));
+    },
+    async animateRotation(cross, duration) {
+        const board = document.querySelector(".board.playing");
+        if (!board || !duration || typeof Element.prototype.animate !== "function") return;
+        window.nazoPlayer.finishRotation();
+        const cellAt = (x,y) => board.querySelector(`[data-cell-pos="${y*6+x}"]`);
+        const top = cellAt(0,11).getBoundingClientRect().top, bottom = cellAt(0,0).getBoundingClientRect().bottom;
+        const height = bottom-top, cy = (top+bottom)/2;
+        // Rotate the entire visible area, or each three-column half, about
+        // its own midpoint. Uniform scale at intermediate angles keeps the
+        // rotating rectangle inside its pane; both endpoints are full size.
+        for (const cell of board.querySelectorAll("[data-cell-pos]")) {
+            const pos=Number(cell.dataset.cellPos), x=pos%6, y=Math.floor(pos/6);
+            const piece=cell.querySelector(".puyo");
+            if (!piece) continue;
+            if (y===12) {
+                rotationAnimations.push(piece.animate([{opacity:1},{opacity:0,offset:.25},{opacity:0}],{duration,fill:"forwards"}));
+                continue;
+            }
+            const lo=cross?(x<3?0:3):0, hi=cross?lo+2:5;
+            const left=cellAt(lo,0).getBoundingClientRect().left,right=cellAt(hi,0).getBoundingClientRect().right;
+            const width=right-left, cx=(left+right)/2, r=piece.getBoundingClientRect();
+            const origin=`${cx-r.left}px ${cy-r.top}px`;
+            const keyframes=[];
+            for(let i=0;i<=12;i++) {
+                const angle=i*Math.PI/12, c=Math.abs(Math.cos(angle)),sn=Math.abs(Math.sin(angle));
+                const scale=i===0||i===12?1:Math.min(1,width/(width*c+height*sn),height/(width*sn+height*c));
+                keyframes.push({offset:i/12,transformOrigin:origin,transform:`rotate(${i*15}deg) scale(${scale})`});
+            }
+            rotationAnimations.push(piece.animate(keyframes,{duration,easing:"linear",fill:"forwards"}));
+        }
+        await Promise.all(rotationAnimations.map(a=>a.finished.catch(()=>{})));
+    },
+    finishRotation() {
+        for(const animation of rotationAnimations) animation.cancel();
+        rotationAnimations=[];
     },
     revealQueueStep() {
         const list = document.querySelector(".play-queue-list");

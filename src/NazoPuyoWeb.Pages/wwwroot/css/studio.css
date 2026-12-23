@@ -142,3 +142,9 @@
 .animation-controls .check input{margin:0;padding:0}
 .board .cell .puyo{will-change:auto}
 @media(max-width:620px){.animation-controls{gap:4px}.animation-controls .check{font-size:.68rem}.animation-controls select{font-size:.7rem}}
+
+/* Redoable future operations retain their prior placement but are not yet
+   applied to the current board. Use text as well as color/line style. */
+.play-queue-item.recorded-future:not(.current){border-style:dashed;background:#f7fafb}
+.queue-label .queue-recorded-label{color:#6c7780;font-size:.68rem}
+.play-queue-item.recorded-future .recorded-action{color:#657987}
