@@ -109,7 +109,6 @@
                 <div class="progress">@($"操作 {index}/{ops.Length} ・ {lastChains}連鎖") <strong>@(won?"クリア！":dead?"ゲームオーバー":index>=ops.Length?"不成立":"")</strong></div>
                 @if(index<ops.Length&&!won&&!dead)
                 {
-                    <div class="next"><span>次の操作：</span><PiecePreview Route="spec.Route" Token="@NextText" /><strong>@RulePresentation.Label(spec.Route,NextText)</strong></div>
                     @if(moves.Any(m=>m is not null))
                     {
                         <div class="row touch">
@@ -134,6 +133,36 @@
                 {
                     <aside class="operation-panel">
                         <OperationEditor Spec="spec" Disabled="@busy" OperationsChanged="SetOperations"/>
+                    </aside>
+                }
+                else
+                {
+                    <aside class="play-queue" aria-label="残りの操作">
+                        <div class="queue-heading"><h3>次の操作</h3><span class="count">残り @(ops.Length-index) 手</span></div>
+                        @if(index>=ops.Length)
+                        {
+                            <p class="small">残りの操作はありません。</p>
+                        }
+                        else
+                        {
+                            @if(won||dead){<p class="small">未実行の操作</p>}
+                            var tokens=RulePresentation.Tokens(spec);
+                            <ol class="play-queue-list" @key="index" start="@(index+1)">
+                                @for(int i=index;i<tokens.Length;i++)
+                                {
+                                    int number=i+1;string token=tokens[i];bool current=i==index&&!won&&!dead;
+                                    <li class="play-queue-item @(current?"current":"")" data-step="@number" aria-current="@(current?"step":null)">
+                                        <span class="op-index">@number</span>
+                                        <PiecePreview Route="spec.Route" Token="@token"/>
+                                        <span class="queue-label">
+                                            @if(current){<small class="queue-current-label">現在の操作</small>}
+                                            <strong>@RulePresentation.Label(spec.Route,token)</strong>
+                                            @if(token.StartsWith("O:")){<small>@token[2..]</small>}
+                                        </span>
+                                    </li>
+                                }
+                            </ol>
+                        }
                     </aside>
                 }
             </div>
@@ -167,7 +196,6 @@
     int[] Conditions=>spec.Route==0||spec.Route>=4?PuzzleSpec.IpsCodes:spec.Route==1?[2,30,40]:[2];
     string GoalText=>spec.Route==3?$"{spec.Target}連鎖{(spec.AtLeast?"以上":"ちょうど")}":
         ConditionNames.TryGetValue(spec.Code,out var name)?(spec.Code==2?$"{Selectors[spec.Selector]} {name}":$"{name} {spec.Target}（{Selectors[spec.Selector]}）"):"未対応条件";
-    string NextText=>spec.Operations.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries).ElementAtOrDefault(index)??"";
     string DirectionText=>spec.Route is 1 or 5?$"回転 {selectedDirection}":new[]{"上","右","下","左"}[selectedDirection%4];
     bool LegalSelection=>moves.Any(m=>m is not null&&m[0]==selectedColumn&&m[1]==selectedDirection);
     protected override void OnInitialized()

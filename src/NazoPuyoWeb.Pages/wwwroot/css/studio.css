@@ -83,3 +83,18 @@
 
 .death-mark{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(19px,2.9vw,30px);font-weight:500;color:#bd5c64;opacity:.34;line-height:1;pointer-events:none}
 .board .puyo{z-index:1;position:relative}
+
+/* Keep the remaining moves visible beside the board while playing. */
+.board-layout.play-mode{display:grid;grid-template-columns:minmax(240px,1fr) minmax(180px,.8fr);gap:16px;align-items:start}
+.play-queue{min-width:0;border-left:1px solid var(--line);padding-left:14px}
+.queue-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px}
+.queue-heading h3{margin:0;font-size:1rem}
+.play-queue-list{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:580px;overflow-y:auto}
+.play-queue-item{display:flex;align-items:center;gap:9px;min-height:58px;padding:6px 8px;border:1px solid var(--line);border-radius:9px;background:#f9fcfd}
+.play-queue-item.current{border:2px solid var(--accent);padding:5px 7px;background:#e6f7f2}
+.play-queue-item .piece-preview{grid-template-columns:repeat(2,23px);grid-template-rows:repeat(2,23px)}
+.play-queue-item .fixed-preview{width:46px;height:46px}
+.queue-label{display:grid;gap:2px;font-size:.83rem;min-width:0;overflow-wrap:anywhere}
+.queue-label small{font-size:.73rem;color:#587581}
+.queue-label .queue-current-label{font-weight:700;color:#116961}
+@media(max-width:620px){.board-layout.play-mode{grid-template-columns:1fr}.play-queue{border-left:0;border-top:1px solid var(--line);padding:12px 0 0}.play-queue-list{max-height:260px}}
