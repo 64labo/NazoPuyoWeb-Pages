@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/NazoPuyoWeb.CardCore/NazoPuyoWeb.CardCore.csproj" />
+  <Project Path="src/NazoPuyoWeb.CardFunctions/NazoPuyoWeb.CardFunctions.csproj" />
+  <Project Path="tests/NazoPuyoWeb.CardTests/NazoPuyoWeb.CardTests.csproj" />
+  <Project Path="tests/NazoPuyoWeb.CardDevHost/NazoPuyoWeb.CardDevHost.csproj" />
+</Solution>

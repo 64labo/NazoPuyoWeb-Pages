@@ -31,3 +31,8 @@ dotnet publish src/NazoPuyoWeb.Pages -c Release
 UI、URL解読、共有・履歴管理はBlazor/C#。同梱の検証済み WASM バイナリが盤面遷移・条件判定を行います。プレイヤーのビルドでは別のRustツールチェーンは不要です。ルール本体のソースはこのリポジトリの対象外です。
 
 静的公開用アセットは `docs/` に配置しています。公開用の `wwwroot` を `docs/` へ反映し、`.nojekyll` と相対ベースパスを維持してください。ローカルでビルド・確認後、Pages の公開元を main / docs とします。独自の自動ビルドCIは設定していません。
+
+## SNS画像付き共有リンク（Azure Functions）
+
+[Azure Functionsの構成・ローカル確認・公開手順](docs/azure-card.md)。
+共有先の Azure Functions を設定するまでは、GitHub Pages の通常共有URLだけを利用できます。

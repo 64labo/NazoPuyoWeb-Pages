@@ -1,0 +1,9 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
+    "CARD_PUBLIC_BASE_URL": "http://localhost:7071/",
+    "CARD_PLAY_BASE_URL": "https://64labo.github.io/NazoPuyoWeb-Pages/"
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "version": "2.0",
+  "extensions": { "http": { "routePrefix": "", "maxConcurrentRequests": 4, "maxOutstandingRequests": 16, "dynamicThrottlesEnabled": true } },
+  "logging": { "logLevel": { "default": "Warning", "Host.Results": "Warning", "Function": "Warning" } }
+}

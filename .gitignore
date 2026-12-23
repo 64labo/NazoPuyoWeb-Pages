@@ -2,3 +2,6 @@
 **/obj/
 .vs/
 *.user
+
+# Azure Functions local settings may contain credentials
+**/local.settings.json

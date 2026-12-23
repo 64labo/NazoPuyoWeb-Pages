@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../NazoPuyoWeb.Pages/Models/PuzzleSpec.cs" Link="Models/PuzzleSpec.cs" />
+    <Compile Include="../NazoPuyoWeb.Pages/Models/CompactShare.cs" Link="Models/CompactShare.cs" />
+    <Compile Include="../NazoPuyoWeb.Pages/Models/RulePresentation.cs" Link="Models/RulePresentation.cs" />
+    <Compile Include="../NazoPuyoWeb.Pages/Models/GoalPresentation.cs" Link="Models/GoalPresentation.cs" />
+    <EmbeddedResource Include="Assets/CardGlyphs.gz" LogicalName="NazoPuyoWeb.CardGlyphs.gz" />
+    <EmbeddedResource Include="Assets/CardShapes.gz" LogicalName="NazoPuyoWeb.CardShapes.gz" />
+  </ItemGroup>
+</Project>
