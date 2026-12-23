@@ -56,3 +56,30 @@
 .c8{background:#cbe4f1;border:2px solid #395c75;border-radius:7px;box-shadow:inset 0 3px #fff,inset 0 -3px #83adc5}
 .c8::after{color:#173e5b;text-shadow:none}
 @media(max-width:760px){.operation-list{max-height:280px}.op-actions button{min-width:34px}.rule-fields{padding:8px}.operation-builder{padding:8px}}
+
+/* Board and move editor form one authoring area; collapse only when they no
+   longer fit side-by-side. The technical format stays behind a disclosure. */
+.studio{max-width:1380px}
+.workspace{grid-template-columns:minmax(245px, .8fr) minmax(0,2fr)}
+.board-layout.edit-mode{display:grid;grid-template-columns:minmax(240px,1fr) minmax(265px,1fr);gap:16px;align-items:start}
+.board-stage,.operation-panel{min-width:0}
+.operation-panel{border-left:1px solid var(--line);padding-left:14px}
+.operation-panel .operation-editor{border:0;margin:0;padding:0}
+.rule-details{font-size:.82rem;margin-top:8px;color:#5a7181}
+.rule-details summary{cursor:pointer;width:max-content;max-width:100%}
+.rule-details[open]{background:#f7fafb;border-radius:6px;padding:7px}
+@media(max-width:950px){.workspace{grid-template-columns:1fr}.editor{order:2}.play{order:1}.board-layout.edit-mode{grid-template-columns:minmax(240px,1fr) minmax(265px,1fr)}}
+@media(max-width:620px){.board-layout.edit-mode{grid-template-columns:1fr}.operation-panel{border-left:0;border-top:1px solid var(--line);padding:12px 0 0}.board-stage .board{width:min(100%,260px)}}
+
+/* Full-cell SVG silhouettes join flush across grid lines. Colour is a flat
+   continuous base, with a small individual highlight (no seam-producing
+   border or rectangular connector overlay). */
+.board .cell{border:0;box-shadow:inset 0 0 0 1px #cbdbe4}
+.board .cell.selected-column{box-shadow:inset 0 0 0 1px #37a99a80}
+.board .cell .puyo.shape,.piece-cell .puyo.shape{width:100%;height:100%;min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;display:block;pointer-events:none}
+.puyo.shape.c1{color:#f35b58}.puyo.shape.c2{color:#53c479}.puyo.shape.c3{color:#58adf5}.puyo.shape.c4{color:#f5d449}.puyo.shape.c5{color:#af72d9}
+.numeric>label{min-width:0}
+.numeric input{min-width:0;width:100%;flex:none}
+
+.death-mark{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(19px,2.9vw,30px);font-weight:500;color:#bd5c64;opacity:.34;line-height:1;pointer-events:none}
+.board .puyo{z-index:1;position:relative}

@@ -32,13 +32,17 @@
                     @for(int i=0;i<RulePresentation.Boards.Length;i++){<option value="@i" disabled="@(i!=0&&RulePresentation.Drop(spec)==1)">@RulePresentation.Boards[i]</option>}
                 </select>
                 @if(RulePresentation.Board(spec)==0){
-                    <label class="small" for="rule-format">互換形式（元のシミュレーターの判定仕様）</label>
-                    <select id="rule-format" value="@spec.Route" @onchange="e=>SetFormat(Int(e))" disabled="@(playing||busy)">
-                        @if(RulePresentation.Drop(spec)==0){<option value="0">IPS</option><option value="3">Pon!通</option>}
-                        else{<option value="1">IPS Fever</option><option value="2">ぷよパーク（3個組）</option>}
-                    </select>
+                    <details class="rule-details">
+                        <summary>詳細設定</summary>
+                        <label class="small" for="rule-format">互換形式（元のシミュレーターの判定仕様）</label>
+                        <select id="rule-format" value="@spec.Route" @onchange="e=>SetFormat(Int(e))" disabled="@(playing||busy)">
+                            @if(RulePresentation.Drop(spec)==0){<option value="0">IPS</option><option value="3">Pon!通</option>}
+                            else{<option value="1">IPS Fever</option><option value="2">ぷよパーク（3個組）</option>}
+                        </select>
+                        <p class="small rule-note">URL読込時は自動設定されます。</p>
+                    </details>
                 }
-                <p class="small rule-note">判定仕様：@RulePresentation.Format(spec)@(RulePresentation.Drop(spec)==1?"・特殊盤面との組み合わせは未対応":"")</p>
+                @if(RulePresentation.Drop(spec)==1){<p class="small rule-note">特殊盤面との組み合わせは未対応です。</p>}
             </fieldset>
             @if (spec.Route==3)
             {
@@ -61,7 +65,6 @@
                 <label>目標値<input type="number" min="@(spec.Route==3?1:0)" max="@(spec.Route==3?19:63)" value="@spec.Target" @onchange="e=>Change(spec with {Target=Int(e)})" disabled="@(playing||busy||spec.Code==2)" /></label>
                 <label>消去連結数<input type="number" min="1" max="@(spec.Route==1?63:72)" value="@spec.GroupSize" @onchange="e=>Change(spec with {GroupSize=Int(e)})" disabled="@(playing||busy||spec.Route>=2)" /></label>
             </div>
-            <OperationEditor Spec="spec" Disabled="@(playing||busy)" OperationsChanged="SetOperations"/>
             <div class="row actions">
                 <button @onclick="Share" disabled="@busy">共有URL作成</button>
                 <button class="primary" @onclick="Start" disabled="@(busy||playing)">プレイ開始</button>
@@ -71,6 +74,8 @@
         <section id="play-panel" class="panel play">
             <div class="board-head"><h2>@(playing?"プレイ":"盤面編集")</h2><span class="badge">@RulePresentation.Drops[RulePresentation.Drop(spec)] / @RulePresentation.Boards[RulePresentation.Board(spec)]</span></div>
             <div class="goal-display"><span>クリア条件</span><strong>@GoalText</strong></div>
+            <div class="board-layout @(playing?"play-mode":"edit-mode")">
+                <div class="board-stage">
             @if(!playing)
             {
                 <div class="palette" aria-label="ぷよ選択">
@@ -91,15 +96,16 @@
                         int pos=y*6+x;
                         int cell=ShownBoard[pos];
                         int col=x;
+                        bool death=RulePresentation.IsDeathCell(spec,x,y);
                         <button type="button" role="gridcell" tabindex="@(playing?-1:0)" class="cell @(y==12?"hidden-row":"") @(spec.Route==3&&spec.PonRule==3&&y<8?"water":"") @(playing&&col==selectedColumn?"selected-column":"")"
-                                disabled="@busy" @onclick="()=>ClickCell(pos)" @oncontextmenu="()=>EraseCell(pos)" @oncontextmenu:preventDefault="true"
+                                disabled="@busy" data-death-cell="@(death?"true":"false")"
+                                title="@(death?(spec.Route is 1 or 2?"標準の死亡位置（互換形式では参考表示）":"死亡判定位置"):null)" @onclick="()=>ClickCell(pos)" @oncontextmenu="()=>EraseCell(pos)" @oncontextmenu:preventDefault="true"
                                 aria-label="@($"{x+1}列{y+1}段 {PuzzleSpec.Cells[cell]}")">
-                            @if(cell!=0){
-                                <span class="puyo @($"c{cell}") @(Connected(pos,1,0)?"linked-right":"") @(Connected(pos,-1,0)?"linked-left":"") @(Connected(pos,0,1)?"linked-up":"") @(Connected(pos,0,-1)?"linked-down":"")">
-                                    @if(Connected(pos,1,0)){<span class="joint right"></span>}
-                                    @if(Connected(pos,0,-1)){<span class="joint down"></span>}
-                                </span>
+                            @if(death){<span class="death-mark" aria-hidden="true">×</span>}
+                            @if(cell is >=1 and <=5){
+                                <PuyoShape Color="cell" Up="Connected(pos,0,1)" Right="Connected(pos,1,0)" Down="Connected(pos,0,-1)" Left="Connected(pos,-1,0)" UpRight="Connected(pos,1,1)" DownRight="Connected(pos,1,-1)" DownLeft="Connected(pos,-1,-1)" UpLeft="Connected(pos,-1,1)"/>
                             }
+                            else if(cell!=0){<span class="puyo @($"c{cell}")"></span>}
                             else if(playing&&!busy&&preview is not null&&preview[pos]!=0){<span class="puyo ghost @($"c{preview[pos]}")"></span>}
                         </button>
                     }
@@ -134,6 +140,14 @@
                 </div>
             }
             <p class="status" role="status">@status</p>
+                </div>
+                @if(!playing)
+                {
+                    <aside class="operation-panel">
+                        <OperationEditor Spec="spec" Disabled="@busy" OperationsChanged="SetOperations"/>
+                    </aside>
+                }
+            </div>
         </section>
     </div>
 </main>

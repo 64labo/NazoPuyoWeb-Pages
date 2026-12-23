@@ -1,0 +1,30 @@
+@* A continuous curved silhouette. Neighbouring cells have the same neck
+   width at their common edge, no overlaid rectangles or dividing strokes. *@
+<svg class="puyo shape @($"c{Color}")" viewBox="0 0 100 100" aria-hidden="true"
+     data-right="@(Right?"true":"false")" data-down="@(Down?"true":"false")">
+    @* Fill the interior corner only for a complete same-colour 2x2 block.
+       Otherwise the two curved necks remain separate and rounded. *@
+    @if(Up&&Right&&UpRight){<path d="M50 0 H100 V50 H50 Z" fill="currentColor"/>}
+    @if(Right&&Down&&DownRight){<path d="M50 50 H100 V100 H50 Z" fill="currentColor"/>}
+    @if(Down&&Left&&DownLeft){<path d="M0 50 H50 V100 H0 Z" fill="currentColor"/>}
+    @if(Left&&Up&&UpLeft){<path d="M0 0 H50 V50 H0 Z" fill="currentColor"/>}
+    <path d="@Outline" fill="currentColor"/>
+    <ellipse cx="34" cy="28" rx="16" ry="9" fill="white" opacity=".31" transform="rotate(-26 34 28)"/>
+    <ellipse cx="27" cy="23" rx="5" ry="3" fill="white" opacity=".21" transform="rotate(-26 27 23)"/>
+</svg>
+@code {
+    [Parameter] public int Color {get;set;}
+    [Parameter] public bool Up {get;set;}
+    [Parameter] public bool Right {get;set;}
+    [Parameter] public bool Down {get;set;}
+    [Parameter] public bool Left {get;set;}
+    [Parameter] public bool UpRight {get;set;}
+    [Parameter] public bool DownRight {get;set;}
+    [Parameter] public bool DownLeft {get;set;}
+    [Parameter] public bool UpLeft {get;set;}
+    string Outline=>"M20 20 "+
+        (Up?"C30 10 32 5 32 0 L68 0 C68 5 70 10 80 20 ":"C36 4 64 4 80 20 ")+
+        (Right?"C90 30 95 32 100 32 L100 68 C95 68 90 70 80 80 ":"C96 36 96 64 80 80 ")+
+        (Down?"C70 90 68 95 68 100 L32 100 C32 95 30 90 20 80 ":"C64 96 36 96 20 80 ")+
+        (Left?"C10 70 5 68 0 68 L0 32 C5 32 10 30 20 20 Z":"C4 64 4 36 20 20 Z");
+}

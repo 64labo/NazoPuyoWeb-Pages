@@ -9,10 +9,10 @@
         {
             int position=i;string token=Tokens[i];
             <div class="op-card @(selected==position?"active":"")">
-                <button type="button" class="op-select" @onclick="()=>Load(position)" disabled="@Disabled" aria-label="@($"{position+1}手目を編集")">
+                <button type="button" class="op-select" @onclick="()=>Load(position)" disabled="@(Disabled||token.StartsWith("W:"))" aria-label="@(token.StartsWith("W:")?$"{position+1}手目 盤面処理":$"{position+1}手目を編集")">
                     <span class="op-index">@(position+1)</span><PiecePreview Route="Spec.Route" Token="@token"/>
                     <span class="op-label">@RulePresentation.Label(Spec.Route,token)
-                        @if(token.StartsWith("O:")||token.StartsWith("W:")){<small>@token[2..]</small>}
+                        @if(token.StartsWith("O:")){<small>@token[2..]</small>}
                     </span>
                 </button>
                 <div class="op-actions">
@@ -37,10 +37,6 @@
             <div class="garbage-grid">
                 @for(int i=0;i<6;i++){int j=i;<label>@(i+1)列<input aria-label="@($"{i+1}列のおじゃま数")" type="number" min="0" max="64" value="@garbage[i]" @onchange="e=>garbage[j]=Num(e)" disabled="@Disabled"/></label>}
             </div>
-        }
-        else if(kind=="wait")
-        {
-            <label>待ち時間<input type="number" min="0" max="64" value="@wait" @onchange="e=>wait=Num(e)" disabled="@Disabled"/></label>
         }
         else if(kind is "R" or "C")
         {
@@ -84,7 +80,7 @@
             if(Spec.Route==2){yield return new("V","3個組・同色縦");yield return new("H","3個組・同色横");yield break;}
             yield return new("pair","2個組");
             if(Spec.Route==1){yield return new("three","3個組");yield return new("threeTop","3個組（上側）");yield return new("four","4個組");yield return new("big","でかぷよ");}
-            if(Spec.Route is 0 or 1){yield return new("garbage","おじゃま");yield return new("wait","待ち");}
+            if(Spec.Route is 0 or 1){yield return new("garbage","おじゃま");}
             if(Spec.Route==3&&Spec.PonRule!=0){yield return new("R","大回転");yield return new("C","クロス回転");}
         }
     }
@@ -110,7 +106,7 @@
         if(Disabled||i<0||i>=Tokens.Length)return;
         var token=Tokens[i];selected=i;error=null;
         if(token.StartsWith("O:")){kind="garbage";garbage=token[2..].Split(',').Select(int.Parse).ToArray();return;}
-        if(token.StartsWith("W:")){kind="wait";wait=int.Parse(token[2..]);return;}
+        if(token.StartsWith("W:")){Reset();return;}
         if(token is "R" or "C"){kind=token;return;}
         slots=RulePresentation.PieceCells(Spec.Route,token);
         kind=Spec.Route==2?token[..1]:Spec.Route!=1?"pair":slots.All(c=>c==slots[0])?"big":

@@ -9,10 +9,7 @@
         {
             var c=cells[i];
             <span class="piece-cell">
-                @if(c>0){<span class="puyo @($"c{c}")">
-                    @if(i%2==0&&cells[i+1]==c){<span class="joint right"></span>}
-                    @if(i<2&&cells[i+2]==c){<span class="joint down"></span>}
-                </span>}
+                @if(c>0){<PuyoShape Color="c" Up="@(i>=2&&cells[i-2]==c)" Right="@(i%2==0&&cells[i+1]==c)" Down="@(i<2&&cells[i+2]==c)" Left="@(i%2==1&&cells[i-1]==c)" UpRight="@(i==2&&cells[1]==c)" DownRight="@(i==0&&cells[3]==c)" DownLeft="@(i==1&&cells[2]==c)" UpLeft="@(i==3&&cells[0]==c)"/>}
             </span>
         }
     </span>

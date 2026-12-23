@@ -8,6 +8,9 @@ public static class RulePresentation
     public static readonly string[] Boards = ["通常", "クロス回転", "大回転", "水中"];
     public static int Drop(PuzzleSpec p) => p.Route is 1 or 2 ? 1 : 0;
     public static int Board(PuzzleSpec p) => p.Route==3 ? p.PonRule switch {1=>2,2=>1,_=>p.PonRule} : 0;
+    public static bool IsDeathCell(PuzzleSpec p,int x,int y)
+        => p.Route==3&&p.PonRule==3 ? y==8&&x is >=0 and <6
+         : y==11&&(x==2||x==3&&(Drop(p)==1||p.Route==3&&p.PonRule is 1 or 2));
     public static string Format(PuzzleSpec p) => p.Route switch {0=>"IPS",1=>"IPS Fever",2=>"ぷよパーク（3個組）",_=>"Pon!通"};
     public static string[] Tokens(PuzzleSpec p) => p.Operations.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries);
     public static PuzzleSpec Change(PuzzleSpec p,int drop,int board)
@@ -94,7 +97,7 @@ public static class RulePresentation
     public static string Label(int route,string token)
     {
         if(token.StartsWith("O:"))return "おじゃま投入";
-        if(token.StartsWith("W:"))return "待ち";
+        if(token.StartsWith("W:"))return "盤面処理";
         if(token=="R")return "大回転";
         if(token=="C")return "クロス回転";
         var a=PieceCells(route,token);
