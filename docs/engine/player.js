@@ -6,36 +6,57 @@ document.addEventListener("keydown", e => {
         ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","z","Z","x","X"," "].includes(e.key))
         e.preventDefault();
 });
-// A tap remains a normal Blazor click; a downward gesture beginning on a
-// movable spawn piece or visible ghost calls the enabled Drop button. Do not turn a
-// drag into a second click (rotation or column movement) on release.
+// A short tap remains a normal Blazor click. A stationary touch held
+// for 300 ms and then released on a piece or ghost drops exactly once.
+// A moving touch is left to the browser for scrolling; mouse down-drag
+// remains available. Cancelled gestures must never place or rotate.
 let spawnGesture=null, suppressSpawnClick=false;
+const gestureSelector=".spawn-cell:not(:disabled),.board.playing .cell:not(:disabled):has(.ghost)";
+const isPiece=cell=>cell.matches(".cell:has(.ghost)")||cell.dataset.spawnColor!=="0";
 document.addEventListener("pointerdown", e => {
     suppressSpawnClick=false;
     spawnGesture=null;
     if(!e.isPrimary||e.button!==0||!(e.target instanceof Element))return;
-    const cell=e.target.closest(".spawn-cell:not(:disabled),.board.playing .cell:not(:disabled):has(.ghost)");
+    const cell=e.target.closest(gestureSelector);
     const space=cell?.closest(".board-stage")?.querySelector(".spawn-space");
     if(!space)return;
-    spawnGesture={id:e.pointerId,x:e.clientX,y:e.clientY,space,
-        step:space.dataset.spawnStep,piece:cell.matches(".cell:has(.ghost)")||cell.dataset.spawnColor!=="0"};
+    spawnGesture={id:e.pointerId,x:e.clientX,y:e.clientY,space,cell,
+        started:performance.now(),touch:e.pointerType!=="mouse",moved:false,
+        step:space.dataset.spawnStep,piece:isPiece(cell)};
+},true);
+document.addEventListener("pointermove", e => {
+    const g=spawnGesture;
+    if(g?.id===e.pointerId&&Math.hypot(e.clientX-g.x,e.clientY-g.y)>=10)g.moved=true;
 },true);
 document.addEventListener("pointercancel", e => {
-    if(spawnGesture?.id===e.pointerId)spawnGesture=null;
+    if(spawnGesture?.id===e.pointerId){
+        spawnGesture=null;
+        suppressSpawnClick=true;
+    }
 },true);
 document.addEventListener("pointerup", e => {
     if(!spawnGesture||spawnGesture.id!==e.pointerId)return;
     const g=spawnGesture;spawnGesture=null;
     const dx=e.clientX-g.x,dy=e.clientY-g.y;
-    if(Math.hypot(dx,dy)<12)return;
+    const moved=g.moved||Math.hypot(dx,dy)>=10;
+    // No touch drag can drop, even if it ends back at its start point.
+    const hold=g.touch&&!moved&&g.piece&&performance.now()-g.started>=300;
+    const mouseSwipe=!g.touch&&g.piece&&dy>=36&&Math.abs(dx)<=dy*.6;
+    if(!moved&&!hold)return;
     suppressSpawnClick=true;
-    if(!g.piece||dy<36||Math.abs(dx)>dy*.6||
-        !g.space.isConnected||g.space.dataset.spawnStep!==g.step)return;
+    if((!hold&&!mouseSwipe)||!g.space.isConnected||g.space.dataset.spawnStep!==g.step||
+        !g.cell.isConnected||!g.cell.matches(gestureSelector)||!isPiece(g.cell))return;
     const drop=g.space.closest(".board-stage")?.querySelector("button[data-play-drop]");
     if(drop&&!drop.disabled){
         e.preventDefault();
         drop.click();
     }
+},true);
+// Do not open the browser's long-press context menu on an operating piece.
+// No editor, menu, text or other page interaction is affected.
+document.addEventListener("contextmenu",e=>{
+    const cell=e.target instanceof Element?e.target.closest(gestureSelector):null;
+    if(cell&&isPiece(cell))e.preventDefault();
 },true);
 document.addEventListener("click",e=>{
     if(suppressSpawnClick&&e.isTrusted&&e.detail>0){

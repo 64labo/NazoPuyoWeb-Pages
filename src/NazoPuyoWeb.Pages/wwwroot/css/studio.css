@@ -152,14 +152,14 @@
 /* The three extra rows are a display/control surface, not part of the field
    or clear/death checks. Align their columns with the board exactly. */
 .spawn-space{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:3px solid #d6e4eb;border-bottom:0;border-radius:8px 8px 0 0;overflow:hidden;background:#eef6f8;width:100%}
-.spawn-cell{display:grid;place-items:center;aspect-ratio:1;background:transparent;border:1px solid #d6e4eb;border-radius:0;padding:0;position:relative;touch-action:none}.spawn-cell[data-spawn-color]:not([data-spawn-color="0"]):not(:disabled){cursor:alias}
+.spawn-cell{display:grid;place-items:center;aspect-ratio:1;background:transparent;border:1px solid #d6e4eb;border-radius:0;padding:0;position:relative;touch-action:pan-y pinch-zoom;user-select:none;-webkit-touch-callout:none}.spawn-cell[data-spawn-color]:not([data-spawn-color="0"]):not(:disabled){cursor:alias}
 .spawn-cell:disabled{opacity:1;cursor:default}
 .spawn-cell:hover:not(:disabled){background:#def4ed}
 .spawn-cell .puyo.shape{width:100%;height:100%;min-width:0;min-height:0;border:0;background:none;box-shadow:none;pointer-events:none}
 .spawn-fixed{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-weight:700;color:#496875;font-size:.85rem}
 .board.playing.motion-entry{overflow:visible;position:relative;z-index:2}
 
-.board.playing .cell:not(:disabled):has(.ghost){touch-action:none}.board .cell:not(.fixed-garbage):has(.ghost){cursor:alias}
+.board.playing .cell:not(:disabled):has(.ghost){touch-action:pan-y pinch-zoom;user-select:none;-webkit-touch-callout:none}.board .cell:not(.fixed-garbage):has(.ghost){cursor:alias}
 .board .cell.fixed-garbage:has(.ghost){cursor:default}
 .board .ghost-occupied{position:absolute!important;z-index:2;inset:7.5%;pointer-events:none;opacity:.8}
 .board .cell:has(.ghost-occupied)>.puyo:not(.ghost){opacity:.18}

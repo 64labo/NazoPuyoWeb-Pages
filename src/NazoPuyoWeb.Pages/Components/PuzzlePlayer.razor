@@ -91,15 +91,15 @@ else
             @if(playing)
             {
                 var spawn=CurrentSpawn;
-                <div class="spawn-space @(CanSelect&&!LegalSelection?"invalid-placement":"")" data-placement-legal="@(CanSelect?(LegalSelection?"true":"false"):null)" role="group" aria-label="操作中のツモ（ぷよをタップで回転、空マスをタップで列移動、ぷよを下にスワイプで設置）" data-spawn-step="@index">
+                <div class="spawn-space @(CanSelect&&!LegalSelection?"invalid-placement":"")" data-placement-legal="@(CanSelect?(LegalSelection?"true":"false"):null)" role="group" aria-label="操作中のツモ（ぷよをタップで回転、空マスをタップで列移動、ぷよを長押しで設置）" data-spawn-step="@index">
                     @for(int y=2;y>=0;y--)
                     {
                         for(int x=0;x<6;x++)
                         {
                             int pos=y*6+x;int color=spawn[pos];
                             <button @key="pos" type="button" tabindex="-1" class="spawn-cell" data-spawn-pos="@pos" data-spawn-color="@color"
-                                    aria-label="@($"操作スペース {x+1}列{y+1}段 {(color==0?"空・列移動":PuzzleSpec.Cells[color]+"・右回転／下スワイプで設置")}")"
-                                    title="@(color>0?"タップで右回転／下スワイプで設置":"タップで列移動")" @onclick="()=>ClickSpawnCell(pos)" disabled="@(!CanSelect)">
+                                    aria-label="@($"操作スペース {x+1}列{y+1}段 {(color==0?"空・列移動":PuzzleSpec.Cells[color]+"・右回転／長押しで設置")}")"
+                                    title="@(color>0?"タップで右回転／長押しで設置":"タップで列移動")" @onclick="()=>ClickSpawnCell(pos)" disabled="@(!CanSelect)">
                                 @if(color>0){<PuyoShape Color="color" Up="@(y<2&&spawn[pos+6]==color)" Down="@(y>0&&spawn[pos-6]==color)" Right="@(x<5&&spawn[pos+1]==color)" Left="@(x>0&&spawn[pos-1]==color)"/>}
                             </button>
                         }
@@ -125,8 +125,8 @@ else
                         bool invalidGhost=ghost&&CanSelect&&!LegalSelection;
                         <button @key="pos" data-cell-pos="@pos" type="button" role="gridcell" tabindex="@(playing?-1:0)" class="cell @(FixedGarbageSelection?"fixed-garbage":"") @(y==12?"hidden-row":"") @(RulePresentation.Board(spec)==1&&y<8?"water":"") @(playing&&col==selectedColumn?"selected-column":"")"
                                 disabled="@(busy||manualResult is not null)" data-death-cell="@(death?"true":"false")"
-                                title="@(ghost?(invalidGhost?"設置不可・タップで回転":FixedGarbageSelection?"おじゃま投入予定（下スワイプで実行）":axis?"軸ぷよ（タップで回転／下スワイプで設置）":"タップで回転／下スワイプで設置"):death?(spec.Route is 1 or 2?"標準の死亡位置（互換形式では参考表示）":"死亡判定位置"):null)" @onclick="()=>ClickCell(pos)" @oncontextmenu="()=>EraseCell(pos)" @oncontextmenu:preventDefault="true"
-                                aria-label="@($"{x+1}列{y+1}段 {PuzzleSpec.Cells[cell]}{(invalidGhost?(axis?" 軸ぷよ・設置不可・回転":" ゴースト・設置不可・回転"):axis?" 軸ぷよ・回転／下スワイプで設置":ghost?(FixedGarbageSelection?" おじゃま投入予定・下スワイプで実行":" ゴースト・回転／下スワイプで設置"):"")}")">
+                                title="@(ghost?(invalidGhost?"設置不可・タップで回転":FixedGarbageSelection?"おじゃま投入予定（長押しで実行）":axis?"軸ぷよ（タップで回転／長押しで設置）":"タップで回転／長押しで設置"):death?(spec.Route is 1 or 2?"標準の死亡位置（互換形式では参考表示）":"死亡判定位置"):null)" @onclick="()=>ClickCell(pos)" @oncontextmenu="()=>EraseCell(pos)" @oncontextmenu:preventDefault="true"
+                                aria-label="@($"{x+1}列{y+1}段 {PuzzleSpec.Cells[cell]}{(invalidGhost?(axis?" 軸ぷよ・設置不可・回転":" ゴースト・設置不可・回転"):axis?" 軸ぷよ・回転／長押しで設置":ghost?(FixedGarbageSelection?" おじゃま投入予定・長押しで実行":" ゴースト・回転／長押しで設置"):"")}")">
                             @if(death){<span class="death-mark" aria-hidden="true">×</span>}
                             @if(cell is >=1 and <=5){
                                 <PuyoShape Color="cell" Up="Connected(pos,0,1)" Right="Connected(pos,1,0)" Down="Connected(pos,0,-1)" Left="Connected(pos,-1,0)"/>
@@ -238,7 +238,7 @@ else
             <ul>
                 <li>盤面の列や上の操作スペースの空きマスをクリック／タップすると列を選べます。</li>
                 <li>上の組ぷよや落下予定のゴーストをクリック／タップすると右回転します。「軸」は軸ぷよの印です。</li>
-                <li>組ぷよまたはゴーストから下へスワイプすると設置できます。おじゃま投入のゴーストも下スワイプで実行できます。</li>
+                <li>スマホでは組ぷよまたはゴーストを約0.3秒長押しして離すと設置します。指を動かすとスクロールし、設置しません。マウスでは下ドラッグも使えます。おじゃま投入のゴーストも同様です。</li>
                 <li>盤面下の移動・回転ボタン、「設置」も使えます。大回転・クロス回転などは「操作を実行」を押します。</li>
                 <li>壁際で回転してぷよが盤外に出る場合は、1列内側へずれて回転します。赤いゴースト枠は設置できない位置・向きですが、移動や回転は引き続きできます。</li>
             </ul>

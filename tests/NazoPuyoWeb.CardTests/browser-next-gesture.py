@@ -15,7 +15,7 @@ def setup(context,url=play,expect_pieces=2):
     page.locator("#animation-speed").select_option("0")
     assert page.locator(".spawn-cell").count()==18
     assert page.locator(".spawn-cell").first.evaluate("(e)=>getComputedStyle(e).borderTopWidth")=="1px"
-    assert page.locator(".spawn-cell").first.evaluate("(e)=>getComputedStyle(e).touchAction")=="none"
+    assert "pan-y" in page.locator(".spawn-cell").first.evaluate("(e)=>getComputedStyle(e).touchAction")
     assert len(positions(page))==expect_pieces
     return page,errors
 def active_piece(page):
@@ -42,17 +42,51 @@ def swipe(page,touch=False,dx=0,dy=80,locator=None):
     if touch:
         cdp=page.context.new_cdp_session(page)
         cdp.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":x,"y":y}]})
+        page.wait_for_timeout(30)
         cdp.send("Input.dispatchTouchEvent",{"type":"touchMove","touchPoints":[{"x":x+dx/2,"y":y+dy/2}]})
+        page.wait_for_timeout(30)
         cdp.send("Input.dispatchTouchEvent",{"type":"touchMove","touchPoints":[{"x":x+dx,"y":y+dy}]})
+        page.wait_for_timeout(30)
         cdp.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
         cdp.detach()
     else:
         page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+dx,y+dy,steps=5);page.mouse.up()
+def hold(page,locator=None,ms=380):
+    x,y=center(locator if locator is not None else active_piece(page))
+    cdp=page.context.new_cdp_session(page)
+    try:
+        cdp.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":x,"y":y}]})
+        page.wait_for_timeout(ms)
+        assert_no_place(page)   # commit only when released, so scrolling can still cancel
+        cdp.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
+    finally:cdp.detach()
+
 def check_drop(page,touch=False):
     before=positions(page)
     swipe(page,touch,dx=-60,dy=0) # horizontal drag does not rotate or drop
     assert_no_place(page);assert positions(page)==before
-    swipe(page,touch,dy=85)
+    if touch:
+        swipe(page,True,dy=85)
+        page.wait_for_timeout(200)
+        assert_no_place(page);assert positions(page)==before
+        # A genuine vertical touch pan starting on Next scrolls the page.
+        center(active_piece(page));y=page.evaluate("window.scrollY")
+        swipe(page,True,dy=-125)
+        page.wait_for_function("(y)=>window.scrollY>y+5",arg=y,timeout=3000)
+        assert_no_place(page);assert positions(page)==before
+        # Even after the hold threshold, moving before release cancels the drop.
+        x,y=center(active_piece(page))
+        cdp=page.context.new_cdp_session(page)
+        try:
+            cdp.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":x,"y":y}]})
+            page.wait_for_timeout(380)
+            cdp.send("Input.dispatchTouchEvent",{"type":"touchMove","touchPoints":[{"x":x,"y":y-70}]})
+            page.wait_for_timeout(30)
+            cdp.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
+        finally:cdp.detach()
+        page.wait_for_timeout(150);assert_no_place(page);assert positions(page)==before
+        hold(page)
+    else:swipe(page,False,dy=85)
     page.locator(".play-queue-item[data-step='1'][data-placed='true']").wait_for(timeout=10000)
     assert page.locator(".spawn-space").get_attribute("data-spawn-step")=="1"
     assert page.locator(".play-queue-item[data-step='1'] .recorded-action").inner_text()=="5 →"
@@ -65,7 +99,7 @@ def legacy_url(operations,water=False):
     return play.split("#",1)[0]+"#p=v1."+encoded
 def check_ghost(page,touch=False,fixed=False):
     g=ghost(page);g.wait_for()
-    assert g.evaluate("(e)=>getComputedStyle(e).touchAction")=="none"
+    assert "pan-y" in g.evaluate("(e)=>getComputedStyle(e).touchAction")
     if not fixed:
         before=positions(page)
         if touch:g.tap()
@@ -79,7 +113,12 @@ def check_ghost(page,touch=False,fixed=False):
     before=positions(page)
     swipe(page,touch,dx=52,dy=0,locator=ghost(page))
     assert_no_place(page);assert positions(page)==before
-    swipe(page,touch,dy=85,locator=ghost(page))
+    if touch:
+        swipe(page,True,dy=85,locator=ghost(page))
+        page.wait_for_timeout(200)
+        assert_no_place(page);assert positions(page)==before
+        hold(page,ghost(page),ms=650)
+    else:swipe(page,False,dy=85,locator=ghost(page))
     page.locator(".play-queue-item[data-step='1'][data-placed='true']").wait_for(timeout=10000)
     assert page.locator(".spawn-space").get_attribute("data-spawn-step")=="1"
     assert page.locator(".play-queue-item[data-step='2']").get_attribute("data-placed")=="false"
@@ -99,4 +138,4 @@ with sync_playwright() as p:
                     check_ghost(page,touch,fixed=True);assert not errors,errors
             finally:context.close()
     finally:browser.close();server.shutdown()
-print("Next and regular/water/garbage ghost tap/swipe mouse/touch regression passed, one action per swipe.")
+print("Next and regular/water/garbage ghost tap, long press, touch scrolling and mouse swipe regression passed.")

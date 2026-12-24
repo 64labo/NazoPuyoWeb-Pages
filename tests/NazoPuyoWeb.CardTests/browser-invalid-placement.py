@@ -94,7 +94,18 @@ with sync_playwright() as p:
         page.locator(".spawn-cell[data-spawn-pos='8']").tap()
         page.locator(".spawn-cell[data-spawn-pos='17']").tap()
         valid(page,False);assert pieces(page)==[[11,1]]
-        page.locator(".board .cell:has(.ghost-invalid.ghost-axis)").tap();valid(page,True);unchanged(page)
+        invalid=page.locator(".board .cell:has(.ghost-invalid.ghost-axis)")
+        invalid.scroll_into_view_if_needed();b=invalid.bounding_box()
+        x=b["x"]+b["width"]/2;y=b["y"]+b["height"]/2
+        cdp=page.context.new_cdp_session(page)
+        try:
+            cdp.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":x,"y":y}]})
+            page.wait_for_timeout(380)
+            cdp.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
+        finally:cdp.detach()
+        page.wait_for_timeout(100);valid(page,False);unchanged(page)
+        assert pieces(page)==[[11,1]]
+        invalid.tap();valid(page,True);unchanged(page)
         page.close()
         # Symmetric piece orientations are still legal when in bounds.
         page=browser.new_page();load(page,[0]*78,"rr rr")
