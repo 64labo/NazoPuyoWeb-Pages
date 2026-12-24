@@ -39,13 +39,18 @@ public static class PlayAnimation
         }
         return moves.ToArray();
     }
-    public static int[] Spawn(int route,int[] op,int column,int direction)
+    public static int[] Spawn(int route,int[] op,int column,int direction)=>SpawnCore(route,op,column,direction,false);
+
+    // Only the operating-space drawing may clip an out-of-field child.
+    // Physical spawn, ghost identity and animation still reject that geometry.
+    static int[] SpawnCore(int route,int[] op,int column,int direction,bool clipColumns)
     {
         var cells=new int[12];bool valid=true;
         void Put(int x,int y,int c)
         {
             if(c==0)return;
-            if(x is <0 or >5||y is <0 or >1||c is <1 or >5){valid=false;return;}
+            if(y is <0 or >1||c is <1 or >5){valid=false;return;}
+            if(x is <0 or >5){if(!clipColumns)valid=false;return;}
             cells[y*6+x]=c;
         }
         void Stack(int x,int bottom,int top){Put(x,0,bottom);Put(x,1,top);}
@@ -98,7 +103,7 @@ public static class PlayAnimation
     public static int SpawnStageShift(int route,int[] op,int direction)=>1-AxisRow(route,op,direction);
     public static int[] StageSpawn(int route,int[] op,int column,int direction)
     {
-        var shape=Spawn(route,op,column,direction);
+        var shape=SpawnCore(route,op,column,direction,true);
         var stage=new int[18];
         Array.Copy(shape,0,stage,6*SpawnStageShift(route,op,direction),shape.Length);
         return stage;

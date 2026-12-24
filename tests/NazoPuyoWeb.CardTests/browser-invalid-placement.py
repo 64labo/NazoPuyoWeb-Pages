@@ -1,0 +1,102 @@
+"""Selection can traverse illegal placements without changing the board."""
+import base64, functools, http.server, json, os, pathlib, sys, threading
+from playwright.sync_api import sync_playwright, expect
+
+root=pathlib.Path(sys.argv[1]).resolve()
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self,*args): pass
+server=http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Handler,directory=root))
+threading.Thread(target=server.serve_forever,daemon=True).start()
+def url(board,ops="rg rg",route=4,water=False):
+    spec=dict(Route=route,Board=board,Operations=ops,Code=2 if route in (2,6) else 30,Selector=0,Target=0 if route in (2,6) else 6,GroupSize=4,PonRule=3 if water else 0,AtLeast=False)
+    blob=base64.urlsafe_b64encode(json.dumps(spec,separators=(",",":")).encode()).decode().rstrip("=")
+    return f"http://127.0.0.1:{server.server_port}/#p=v1.{blob}"
+
+def load(page,board,ops="rg rg",route=4,water=False):
+    page.goto(url(board,ops,route,water))
+    page.locator(".board.playing").wait_for(timeout=30000)
+    page.locator("#animation-speed").select_option("0")
+    page.locator(".board.playing").focus()
+    expect(page.locator(".spawn-space")).to_have_attribute("data-placement-legal","true")
+def valid(page,ok):
+    expect(page.locator(".spawn-space")).to_have_attribute("data-placement-legal",str(ok).lower())
+    drop=page.locator("button[data-play-drop]")
+    expect(drop).to_be_enabled() if ok else expect(drop).to_be_disabled()
+    if not ok:
+        expect(page.locator(".placement-feedback")).to_have_text("この位置・向きには設置できません")
+        expect(page.locator(".board .ghost")).to_have_count(0)
+        expect(page.locator(".spawn-cell:enabled")).to_have_count(18)
+        expect(page.locator(".spawn-space.invalid-placement")).to_have_count(1)
+def pieces(page):
+    return page.locator(".spawn-cell:not([data-spawn-color='0'])").evaluate_all("(cells)=>cells.map(x=>[Number(x.dataset.spawnPos),Number(x.dataset.spawnColor)]).sort((a,b)=>a[0]-b[0])")
+def unchanged(page):
+    expect(page.locator(".spawn-space")).to_have_attribute("data-spawn-step","0")
+    expect(page.locator(".play-queue-item[data-step='1']")).to_have_attribute("data-placed","false")
+
+with sync_playwright() as p:
+    browser=p.chromium.launch(executable_path=os.environ["NAZO_CHROME"],headless=True)
+    try:
+        for water in (False,True):
+            page=browser.new_page(); errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+            load(page,[0]*78,water=water)
+            page.keyboard.press("ArrowUp") # face right
+            for _ in range(3): page.keyboard.press("ArrowRight")
+            valid(page,False);assert pieces(page)==[[11,1]],pieces(page)
+            page.keyboard.press("ArrowDown");unchanged(page)
+            # Invalid spawn swipe cannot bypass the placement guard.
+            cell=page.locator(".spawn-cell[data-spawn-pos='11']")
+            b=cell.bounding_box();x=b["x"]+b["width"]/2;y=b["y"]+b["height"]/2
+            page.mouse.move(x,y);page.mouse.down();page.mouse.move(x,y+85,steps=6);page.mouse.up()
+            unchanged(page);valid(page,False)
+            # Click the axis to rotate in place, not skip the edge.
+            cell.click();valid(page,True);assert pieces(page)==[[5,2],[11,1]],pieces(page)
+            page.keyboard.press("ArrowUp");valid(page,True)
+            for _ in range(5): page.keyboard.press("ArrowLeft")
+            valid(page,False);assert pieces(page)==[[6,1]],pieces(page)
+            page.locator(".spawn-cell[data-spawn-pos='7']").click()
+            valid(page,True);assert pieces(page)==[[6,2],[7,1]],pieces(page)
+            page.keyboard.press("ArrowDown")
+            expect(page.locator(".spawn-space")).to_have_attribute("data-spawn-step","1")
+            assert not errors,errors;page.close()
+        # A full-height wall column does not cause selection to jump.
+        board=[0]*78
+        for y in range(13): board[y*6+3]=7
+        page=browser.new_page();load(page,board)
+        page.keyboard.press("ArrowRight");valid(page,False);unchanged(page)
+        assert pieces(page)==[[9,1],[15,2]]
+        page.keyboard.press("ArrowRight");assert pieces(page)==[[10,1],[16,2]]
+        page.keyboard.press("ArrowLeft");valid(page,False)
+        page.keyboard.press("ArrowLeft");valid(page,True)
+        page.close()
+        # Four-direction Fever pair and five-color big piece.
+        for ops in ("rg.. rg..","rrrr rg.."):
+            page=browser.new_page();load(page,[0]*78,ops,route=5)
+            for _ in range(3): page.keyboard.press("ArrowRight")
+            if ops.startswith("rrrr"):valid(page,False)
+            else: valid(page,True)
+            for _ in range(5 if ops.startswith("rrrr") else 4): page.keyboard.press("ArrowUp")
+            assert pieces(page),ops
+            unchanged(page);page.close()
+        # Real touch on invalid edge can still rotate back and tap an empty column.
+        page=browser.new_page(viewport={"width":390,"height":844},is_mobile=True,has_touch=True)
+        load(page,[0]*78)
+        page.locator(".spawn-cell[data-spawn-pos='8']").tap()
+        page.locator(".spawn-cell[data-spawn-pos='17']").tap()
+        valid(page,False);assert pieces(page)==[[11,1]]
+        page.locator(".spawn-cell[data-spawn-pos='11']").tap();valid(page,True);unchanged(page)
+        page.close()
+        # Symmetric piece orientations are still legal when in bounds.
+        page=browser.new_page();load(page,[0]*78,"rr rr")
+        for _ in range(4):
+            page.keyboard.press("ArrowUp");valid(page,True)
+        page.close()
+        # PuyoPark's three-puyo group keeps its pivot visible at each edge.
+        page=browser.new_page();load(page,[0]*78,"H:r.gg H:r.gg",route=6)
+        for _ in range(3):page.keyboard.press("ArrowRight")
+        valid(page,False);assert pieces(page)
+        for _ in range(4):
+            page.keyboard.press("ArrowUp");assert pieces(page)
+        unchanged(page);page.close()
+
+    finally: browser.close();server.shutdown()
+print("Invalid-placement keyboard, tap, swipe, edge, blocked-column, water and Fever regression passed.")

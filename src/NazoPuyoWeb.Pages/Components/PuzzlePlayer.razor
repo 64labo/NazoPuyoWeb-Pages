@@ -91,7 +91,7 @@ else
             @if(playing)
             {
                 var spawn=CurrentSpawn;
-                <div class="spawn-space" role="group" aria-label="操作中のツモ（ぷよをタップで回転、空マスをタップで列移動、ぷよを下にスワイプで設置）" data-spawn-step="@index">
+                <div class="spawn-space @(CanSelect&&!LegalSelection?"invalid-placement":"")" data-placement-legal="@(CanSelect?(LegalSelection?"true":"false"):null)" role="group" aria-label="操作中のツモ（ぷよをタップで回転、空マスをタップで列移動、ぷよを下にスワイプで設置）" data-spawn-step="@index">
                     @for(int y=2;y>=0;y--)
                     {
                         for(int x=0;x<6;x++)
@@ -99,7 +99,7 @@ else
                             int pos=y*6+x;int color=spawn[pos];
                             <button @key="pos" type="button" tabindex="-1" class="spawn-cell" data-spawn-pos="@pos" data-spawn-color="@color"
                                     aria-label="@($"操作スペース {x+1}列{y+1}段 {(color==0?"空・列移動":PuzzleSpec.Cells[color]+"・右回転／下スワイプで設置")}")"
-                                    title="@(color>0?"タップで右回転／下スワイプで設置":"タップで列移動")" @onclick="()=>ClickSpawnCell(pos)" disabled="@(busy||manualResult is not null||!LegalSelection)">
+                                    title="@(color>0?"タップで右回転／下スワイプで設置":"タップで列移動")" @onclick="()=>ClickSpawnCell(pos)" disabled="@(!CanSelect)">
                                 @if(color>0){<PuyoShape Color="color" Up="@(y<2&&spawn[pos+6]==color)" Down="@(y>0&&spawn[pos-6]==color)" Right="@(x<5&&spawn[pos+1]==color)" Left="@(x>0&&spawn[pos-1]==color)"/>}
                             </button>
                         }
@@ -160,13 +160,14 @@ else
                 }
                 else if(index<ops.Length&&!won&&!dead)
                 {
-                    @if(moves.Any(m=>m is not null))
+                    @if(MovableOperation)
                     {
                         <div class="row touch">
                             <button @onclick="()=>Move(-1)" disabled="@busy">←</button><button @onclick="()=>Rotate(-1)" disabled="@busy">↺</button>
                             <strong>@(selectedColumn+1)列 @DirectionText</strong>
                             <button @onclick="()=>Rotate(1)" disabled="@busy">↻</button><button @onclick="()=>Move(1)" disabled="@busy">→</button>
                         </div>
+                        <div class="placement-feedback" role="status">@(!busy&&!LegalSelection?"この位置・向きには設置できません":"")</div>
                         <button class="primary wide" data-play-drop="true" @onclick="Drop" disabled="@(busy||!LegalSelection)">設置</button>
                     }
                     else {<button class="primary wide" data-play-drop="true" @onclick="Drop" disabled="@(busy||moves.Length==0)">操作を実行</button>}
@@ -336,9 +337,12 @@ else
         }
         else if(!playing)queueFocusIndex=-1;
     }
-    int[] CurrentSpawn=>playing&&!busy&&manualResult is null&&index<ops.Length&&!won&&!dead&&LegalSelection?PlayAnimation.StageSpawn(spec.Route,ops[index],selectedColumn,selectedDirection):new int[18];
+    int[] CurrentSpawn=>CanSelect?PlayAnimation.StageSpawn(spec.Route,ops[index],selectedColumn,selectedDirection):new int[18];
     (Dictionary<int,int> Cells,int? Axis) CurrentGhostDisplay=>playing&&!busy&&manualResult is null&&preview is not null&&index<ops.Length&&(LegalSelection||FixedGarbageSelection)?PlayAnimation.GhostDisplay(spec.Route,ops[index],selectedColumn,selectedDirection,board,preview,RulePresentation.Board(spec)==1):(new(),null);
     bool FixedGarbageSelection=>playing&&index<ops.Length&&ops[index] is [1,_,_,_,_,_,_]&&moves.Any(m=>m is null);
+    bool MovableOperation=>index<ops.Length&&(ops[index][0]==0||spec.Route is 2 or 6&&ops[index][0]==3);
+    bool CanSelect=>playing&&!busy&&manualResult is null&&!won&&!dead&&MovableOperation;
+    int DirectionCount=>spec.Route is 1 or 5&&MovableOperation&&ops[index].Length==5&&ops[index].Skip(1).Distinct().Count()==1?5:4;
     bool LegalSelection=>moves.Any(m=>m is not null&&m[0]==selectedColumn&&m[1]==selectedDirection);
     protected override void OnInitialized()
     {
@@ -389,14 +393,14 @@ else
     }
     async Task ClickSpawnCell(int pos)
     {
-        if(!playing||busy||manualResult is not null||won||dead||!LegalSelection)return;
+        if(!CanSelect)return;
         if(CurrentSpawn[pos]>0){await Rotate(1);return;}
         await SelectColumn(pos%6);
     }
     async Task SelectColumn(int column)
     {
-        if(!playing||busy||manualResult is not null)return;
-        selectedColumn=column;FixSelection();await FocusBoard();await Preview();
+        if(!CanSelect)return;
+        selectedColumn=Math.Clamp(column,0,5);await FocusBoard();await Preview();
     }
     void EraseCell(int pos){if(!playing&&!busy){var b=(int[])spec.Board.Clone();b[pos]=0;Change(spec with {Board=b});}}
     void Clear()=>Change(spec with {Board=new int[78]});
@@ -444,12 +448,6 @@ else
     {
         var s=history[index];board=(int[])s.Board.Clone();mask=s.Mask;count=s.Count;lastChains=s.Chains;won=s.Won;dead=s.Dead;
     }
-    void FixSelection()
-    {
-        if(LegalSelection)return;
-        var m=moves.Where(m=>m is not null).OrderBy(m=>Math.Abs(m![0]-selectedColumn)).ThenBy(m=>Math.Abs(m![1]-selectedDirection)).FirstOrDefault();
-        if(m is not null){selectedColumn=m[0];selectedDirection=m[1];}
-    }
     async Task LoadMoves()
     {
         moves=[];preview=null;previewRevision++;
@@ -462,7 +460,7 @@ else
             if(index+1<history.Count&&history[index+1].Move is { } recorded
                 &&moves.Any(m=>m is not null&&m.SequenceEqual(recorded)))
             {selectedColumn=recorded[0];selectedDirection=recorded[1];}
-            else FixSelection();
+            else {selectedColumn=Math.Clamp(selectedColumn,0,5);selectedDirection%=DirectionCount;}
             if(moves.Length==0)status="配置できる場所がありません。";
             await Preview();
         }
@@ -470,19 +468,16 @@ else
     }
     async Task Move(int delta)
     {
-        if(busy||manualResult is not null)return;
-        var m=moves.Where(m=>m is not null&&(delta<0?m![0]<selectedColumn:m![0]>selectedColumn))
-            .OrderBy(m=>Math.Abs(m![0]-selectedColumn)).ThenBy(m=>Math.Abs(m![1]-selectedDirection)).FirstOrDefault();
-        if(m is not null){selectedColumn=m[0];selectedDirection=m[1];await FocusBoard();await Preview();}
-        else await FocusBoard();
+        if(!CanSelect)return;
+        selectedColumn=Math.Clamp(selectedColumn+delta,0,5);
+        await FocusBoard();await Preview();
     }
     async Task Rotate(int delta)
     {
-        if(busy||manualResult is not null)return;
-        int n=spec.Route is 1 or 5?5:4;
-        for(int i=1;i<n;i++){int d=(selectedDirection+delta*i+n*2)%n;
-            if(moves.Any(m=>m is not null&&m[0]==selectedColumn&&m[1]==d)){selectedDirection=d;await FocusBoard();await Preview();return;}}
-        await FocusBoard();
+        if(!CanSelect)return;
+        int n=DirectionCount;
+        selectedDirection=(selectedDirection+delta+n)%n;
+        await FocusBoard();await Preview();
     }
     async Task Preview()
     {

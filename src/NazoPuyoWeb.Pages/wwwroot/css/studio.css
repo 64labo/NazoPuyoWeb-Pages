@@ -180,3 +180,4 @@
 .help-keys{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 12px;margin:6px 0}
 .help-keys dt{font-weight:700;color:var(--accent)}
 .help-keys dd{margin:0}
+.spawn-space.invalid-placement{border-color:#b84037;background:#fff0ed}.spawn-space.invalid-placement .spawn-cell{border-color:#e9bcb6}.placement-feedback{min-height:1.5em;text-align:center;color:#a42e25;font-size:.9rem;font-weight:600}
