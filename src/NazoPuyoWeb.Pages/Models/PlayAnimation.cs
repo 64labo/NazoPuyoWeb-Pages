@@ -142,6 +142,31 @@ public static class PlayAnimation
         return (cells,axis);
     }
 
+    // An illegal choice has no authoritative landing frame. Draw a clearly
+    // invalid, clickable hint over the intended columns instead, clipping at
+    // the ceiling if necessary. This is never used to execute a move.
+    public static (Dictionary<int,int> Cells,int? Axis) InvalidGhostDisplay(int route,int[] op,int column,int direction,int[] board,bool water)
+    {
+        var stage=StageSpawn(route,op,column,direction);
+        Dictionary<int,int> cells=[];
+        int? axis=null;
+        for(int x=0;x<6;x++)
+        {
+            var rows=Enumerable.Range(0,3).Where(y=>stage[y*6+x]!=0).ToArray();
+            if(rows.Length==0)continue;
+            int contact=water?8:0;
+            for(int y=contact;y<13;y++)if(board[y*6+x]!=0)contact=y+1;
+            contact=Math.Min(contact,13-rows.Length);
+            foreach(int y in rows)
+            {
+                int pos=6*(contact++)+x;
+                cells[pos]=stage[y*6+x];
+                if(x==column&&y==1)axis=pos;
+            }
+        }
+        return (cells,axis);
+    }
+
     public static int? GhostAxis(int route,int[] op,int column,int direction,int[] before,int[] entered)
     {
         var spawn=Spawn(route,op,column,direction);

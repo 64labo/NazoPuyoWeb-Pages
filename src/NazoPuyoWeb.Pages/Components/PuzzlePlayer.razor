@@ -122,17 +122,18 @@ else
                         bool death=RulePresentation.IsDeathCell(spec,x,y);
                         bool ghost=ghosts.Cells.TryGetValue(pos,out int ghostColor);
                         bool axis=ghost&&ghostAxis==pos;
+                        bool invalidGhost=ghost&&CanSelect&&!LegalSelection;
                         <button @key="pos" data-cell-pos="@pos" type="button" role="gridcell" tabindex="@(playing?-1:0)" class="cell @(FixedGarbageSelection?"fixed-garbage":"") @(y==12?"hidden-row":"") @(RulePresentation.Board(spec)==1&&y<8?"water":"") @(playing&&col==selectedColumn?"selected-column":"")"
                                 disabled="@(busy||manualResult is not null)" data-death-cell="@(death?"true":"false")"
-                                title="@(ghost?(FixedGarbageSelection?"おじゃま投入予定（下スワイプで実行）":axis?"軸ぷよ（タップで回転／下スワイプで設置）":"タップで回転／下スワイプで設置"):death?(spec.Route is 1 or 2?"標準の死亡位置（互換形式では参考表示）":"死亡判定位置"):null)" @onclick="()=>ClickCell(pos)" @oncontextmenu="()=>EraseCell(pos)" @oncontextmenu:preventDefault="true"
-                                aria-label="@($"{x+1}列{y+1}段 {PuzzleSpec.Cells[cell]}{(axis?" 軸ぷよ・回転／下スワイプで設置":ghost?(FixedGarbageSelection?" おじゃま投入予定・下スワイプで実行":" ゴースト・回転／下スワイプで設置"):"")}")">
+                                title="@(ghost?(invalidGhost?"設置不可・タップで回転":FixedGarbageSelection?"おじゃま投入予定（下スワイプで実行）":axis?"軸ぷよ（タップで回転／下スワイプで設置）":"タップで回転／下スワイプで設置"):death?(spec.Route is 1 or 2?"標準の死亡位置（互換形式では参考表示）":"死亡判定位置"):null)" @onclick="()=>ClickCell(pos)" @oncontextmenu="()=>EraseCell(pos)" @oncontextmenu:preventDefault="true"
+                                aria-label="@($"{x+1}列{y+1}段 {PuzzleSpec.Cells[cell]}{(invalidGhost?(axis?" 軸ぷよ・設置不可・回転":" ゴースト・設置不可・回転"):axis?" 軸ぷよ・回転／下スワイプで設置":ghost?(FixedGarbageSelection?" おじゃま投入予定・下スワイプで実行":" ゴースト・回転／下スワイプで設置"):"")}")">
                             @if(death){<span class="death-mark" aria-hidden="true">×</span>}
                             @if(cell is >=1 and <=5){
                                 <PuyoShape Color="cell" Up="Connected(pos,0,1)" Right="Connected(pos,1,0)" Down="Connected(pos,0,-1)" Left="Connected(pos,-1,0)"/>
                             }
                             else if(cell!=0){<span class="puyo @($"c{cell}")"></span>}
-                            @if(ghost){<span class="puyo ghost @($"c{ghostColor}") @(cell!=0?"ghost-occupied":"") @(axis?"ghost-axis":"")"></span>}
-                            @if(axis){<span class="axis-ghost-mark" aria-hidden="true">軸</span>}
+                            @if(ghost){<span class="puyo ghost @($"c{ghostColor}") @(cell!=0?"ghost-occupied":"") @(axis?"ghost-axis":"") @(invalidGhost?"ghost-invalid":"")"></span>}
+                            @if(axis){<span class="axis-ghost-mark @(invalidGhost?"invalid":"")" aria-hidden="true">軸</span>}
                         </button>
                     }
                 }
@@ -239,6 +240,7 @@ else
                 <li>上の組ぷよや落下予定のゴーストをクリック／タップすると右回転します。「軸」は軸ぷよの印です。</li>
                 <li>組ぷよまたはゴーストから下へスワイプすると設置できます。おじゃま投入のゴーストも下スワイプで実行できます。</li>
                 <li>盤面下の移動・回転ボタン、「設置」も使えます。大回転・クロス回転などは「操作を実行」を押します。</li>
+                <li>赤いゴースト枠は設置できない位置・向きです。移動や回転は引き続きできます。</li>
             </ul>
             <h3>進み方・履歴</h3>
             <ul>
@@ -338,7 +340,7 @@ else
         else if(!playing)queueFocusIndex=-1;
     }
     int[] CurrentSpawn=>CanSelect?PlayAnimation.StageSpawn(spec.Route,ops[index],selectedColumn,selectedDirection):new int[18];
-    (Dictionary<int,int> Cells,int? Axis) CurrentGhostDisplay=>playing&&!busy&&manualResult is null&&preview is not null&&index<ops.Length&&(LegalSelection||FixedGarbageSelection)?PlayAnimation.GhostDisplay(spec.Route,ops[index],selectedColumn,selectedDirection,board,preview,RulePresentation.Board(spec)==1):(new(),null);
+    (Dictionary<int,int> Cells,int? Axis) CurrentGhostDisplay=>CanSelect&&!LegalSelection?PlayAnimation.InvalidGhostDisplay(spec.Route,ops[index],selectedColumn,selectedDirection,board,RulePresentation.Board(spec)==1):playing&&!busy&&manualResult is null&&preview is not null&&index<ops.Length&&(LegalSelection||FixedGarbageSelection)?PlayAnimation.GhostDisplay(spec.Route,ops[index],selectedColumn,selectedDirection,board,preview,RulePresentation.Board(spec)==1):(new(),null);
     bool FixedGarbageSelection=>playing&&index<ops.Length&&ops[index] is [1,_,_,_,_,_,_]&&moves.Any(m=>m is null);
     bool MovableOperation=>index<ops.Length&&(ops[index][0]==0||spec.Route is 2 or 6&&ops[index][0]==3);
     bool CanSelect=>playing&&!busy&&manualResult is null&&!won&&!dead&&MovableOperation;

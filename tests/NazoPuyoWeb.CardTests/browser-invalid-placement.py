@@ -24,9 +24,13 @@ def valid(page,ok):
     expect(drop).to_be_enabled() if ok else expect(drop).to_be_disabled()
     if not ok:
         expect(page.locator(".placement-feedback")).to_have_text("この位置・向きには設置できません")
-        expect(page.locator(".board .ghost")).to_have_count(0)
+        expect(page.locator(".board .ghost-invalid").first).to_be_visible()
+        assert page.locator(".board .ghost-invalid").count()==page.locator(".board .ghost").count()
+        expect(page.locator(".board .cell:has(.ghost-invalid)").first).to_be_enabled()
         expect(page.locator(".spawn-cell:enabled")).to_have_count(18)
         expect(page.locator(".spawn-space.invalid-placement")).to_have_count(1)
+    else:
+        expect(page.locator(".board .ghost-invalid")).to_have_count(0)
 def pieces(page):
     return page.locator(".spawn-cell:not([data-spawn-color='0'])").evaluate_all("(cells)=>cells.map(x=>[Number(x.dataset.spawnPos),Number(x.dataset.spawnColor)]).sort((a,b)=>a[0]-b[0])")
 def unchanged(page):
@@ -48,8 +52,12 @@ with sync_playwright() as p:
             b=cell.bounding_box();x=b["x"]+b["width"]/2;y=b["y"]+b["height"]/2
             page.mouse.move(x,y);page.mouse.down();page.mouse.move(x,y+85,steps=6);page.mouse.up()
             unchanged(page);valid(page,False)
-            # Click the axis to rotate in place, not skip the edge.
-            cell.click();valid(page,True);assert pieces(page)==[[5,2],[11,1]],pieces(page)
+            # Invalid ghost also supports swipes (no drop) and tap rotation.
+            invalid=page.locator(".board .cell:has(.ghost-invalid.ghost-axis)")
+            invalid.scroll_into_view_if_needed();b=invalid.bounding_box();x=b["x"]+b["width"]/2;y=b["y"]+b["height"]/2
+            page.mouse.move(x,y);page.mouse.down();page.mouse.move(x,y+85,steps=6);page.mouse.up()
+            unchanged(page);valid(page,False)
+            invalid.click();valid(page,True);assert pieces(page)==[[5,2],[11,1]],pieces(page)
             page.keyboard.press("ArrowUp");valid(page,True)
             for _ in range(5): page.keyboard.press("ArrowLeft")
             valid(page,False);assert pieces(page)==[[6,1]],pieces(page)
@@ -64,6 +72,9 @@ with sync_playwright() as p:
         page=browser.new_page();load(page,board)
         page.keyboard.press("ArrowRight");valid(page,False);unchanged(page)
         assert pieces(page)==[[9,1],[15,2]]
+        occupied=page.locator(".board .cell:has(.ghost-invalid.ghost-occupied)>.puyo:not(.ghost)")
+        assert occupied.count()>0
+        assert occupied.first.evaluate("(e)=>getComputedStyle(e).opacity")=="1"
         page.keyboard.press("ArrowRight");assert pieces(page)==[[10,1],[16,2]]
         page.keyboard.press("ArrowLeft");valid(page,False)
         page.keyboard.press("ArrowLeft");valid(page,True)
@@ -83,7 +94,7 @@ with sync_playwright() as p:
         page.locator(".spawn-cell[data-spawn-pos='8']").tap()
         page.locator(".spawn-cell[data-spawn-pos='17']").tap()
         valid(page,False);assert pieces(page)==[[11,1]]
-        page.locator(".spawn-cell[data-spawn-pos='11']").tap();valid(page,True);unchanged(page)
+        page.locator(".board .cell:has(.ghost-invalid.ghost-axis)").tap();valid(page,True);unchanged(page)
         page.close()
         # Symmetric piece orientations are still legal when in bounds.
         page=browser.new_page();load(page,[0]*78,"rr rr")
