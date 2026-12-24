@@ -93,6 +93,18 @@ public static class PlayAnimation
         return valid?cells:new int[12];
     }
 
+    // UI-only wall kick on rotation. Use the physical geometry, not the
+    // engine's legal landing list: an obstructed column must still remain
+    // selectable, with its invalid ghost. Big Fever only changes colour.
+    public static int WallKickColumn(int route,int[] op,int column,int direction)
+    {
+        if(column is not (0 or 5))return column;
+        if(route is 1 or 5&&op.Length==5&&op.Skip(1).Distinct().Count()==1)return column;
+        if(Spawn(route,op,column,direction).Any(c=>c!=0))return column;
+        int inward=column==0?1:4;
+        return Spawn(route,op,inward,direction).Any(c=>c!=0)?inward:column;
+    }
+
     // The physical two-row geometry is unchanged for settling and ghost
     // identity. The display stage has three rows, centered on the pivot.
     static int AxisRow(int route,int[] op,int direction)

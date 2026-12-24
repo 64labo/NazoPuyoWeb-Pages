@@ -240,7 +240,7 @@ else
                 <li>上の組ぷよや落下予定のゴーストをクリック／タップすると右回転します。「軸」は軸ぷよの印です。</li>
                 <li>組ぷよまたはゴーストから下へスワイプすると設置できます。おじゃま投入のゴーストも下スワイプで実行できます。</li>
                 <li>盤面下の移動・回転ボタン、「設置」も使えます。大回転・クロス回転などは「操作を実行」を押します。</li>
-                <li>赤いゴースト枠は設置できない位置・向きです。移動や回転は引き続きできます。</li>
+                <li>壁際で回転してぷよが盤外に出る場合は、1列内側へずれて回転します。赤いゴースト枠は設置できない位置・向きですが、移動や回転は引き続きできます。</li>
             </ul>
             <h3>進み方・履歴</h3>
             <ul>
@@ -479,6 +479,7 @@ else
         if(!CanSelect)return;
         int n=DirectionCount;
         selectedDirection=(selectedDirection+delta+n)%n;
+        selectedColumn=PlayAnimation.WallKickColumn(spec.Route,ops[index],selectedColumn,selectedDirection);
         await FocusBoard();await Preview();
     }
     async Task Preview()

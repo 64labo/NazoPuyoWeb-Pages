@@ -109,5 +109,57 @@ with sync_playwright() as p:
             page.keyboard.press("ArrowUp");assert pieces(page)
         unchanged(page);page.close()
 
+        # Rotate at either outside wall: the axis moves by exactly one column.
+        for water in (False,True):
+            for ops,route in (("rg rg",4),("rg.. rg..",5)):
+                page=browser.new_page();load(page,[0]*78,ops,route,water)
+                for _ in range(3):page.keyboard.press("ArrowRight")
+                assert pieces(page)==[[11,1],[17,2]]
+                page.keyboard.press("ArrowUp");valid(page,True)
+                assert pieces(page)==[[10,1],[11,2]],pieces(page)
+                unchanged(page)
+                # Move manually to the rightmost illegal choice; do not kick on movement.
+                page.keyboard.press("ArrowRight");valid(page,False)
+                assert pieces(page)==[[11,1]]
+                page.keyboard.press("z");valid(page,True)
+                assert pieces(page)==[[11,1],[17,2]]
+                for _ in range(5):page.keyboard.press("ArrowLeft")
+                page.keyboard.press("z");valid(page,True)
+                assert pieces(page)==[[6,2],[7,1]],pieces(page)
+                unchanged(page);page.close()
+        # Tap rotation on an on-screen ghost kicks just like keyboard rotation.
+        page=browser.new_page(viewport={"width":390,"height":844},is_mobile=True,has_touch=True)
+        load(page,[0]*78)
+        page.locator(".spawn-cell[data-spawn-pos='11']").tap()
+        valid(page,True)
+        page.locator(".board .cell:has(.ghost-axis)").tap();valid(page,True)
+        assert pieces(page)==[[10,1],[11,2]],pieces(page)
+        unchanged(page);page.close()
+        # A full-height wall in the kicked-to column does not cause an
+        # additional auto-shift, and the attempted placement remains blocked.
+        board=[0]*78
+        for y in range(13):board[y*6+4]=7
+        page=browser.new_page();load(page,board)
+        for _ in range(3):page.keyboard.press("ArrowRight")
+        page.keyboard.press("ArrowUp");valid(page,False)
+        assert pieces(page)==[[10,1],[11,2]],pieces(page)
+        unchanged(page);page.close()
+        # Big Fever rotates colour only; no axis shift for that operation.
+        page=browser.new_page();load(page,[0]*78,"rrrr rg..",5)
+        for _ in range(3): page.keyboard.press("ArrowRight")
+        valid(page,False);assert pieces(page)==[[11,1],[17,1]]
+        page.keyboard.press("ArrowUp");valid(page,False)
+        assert pieces(page)==[[11,2],[17,2]],pieces(page)
+        unchanged(page);page.close()
+        # Four-cell Fever and three-cell PuyoPark use the full shape bounds.
+        for route,ops in ((5,"rggb rggb"),(6,"H:r.gg H:r.gg")):
+            page=browser.new_page();load(page,[0]*78,ops,route)
+            for _ in range(3):page.keyboard.press("ArrowRight")
+            valid(page,False)
+            page.keyboard.press("ArrowUp");valid(page,True)
+            assert len(pieces(page))==(4 if route==5 else 3)
+            assert {x%6 for x,c in pieces(page)}=={4,5},pieces(page)
+            unchanged(page);page.close()
+
     finally: browser.close();server.shutdown()
-print("Invalid-placement keyboard, tap, swipe, edge, blocked-column, water and Fever regression passed.")
+print("Invalid-placement and wall-kick keyboard/touch, blocked-column, water, Fever and PuyoPark regression passed.")
