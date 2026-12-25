@@ -84,6 +84,17 @@ window.nazoPlayer = {
             !Number.isInteger(count) || count < 0 || count > 0xffffffff ||
             (move != null && (!Array.isArray(move) || move.length !== 2 || !move.every(byte))))
             throw new Error("Invalid engine input");
+        // Pon! enumerates identical-color pairs once per physical placement.
+        // The player must still accept the visible axis in either direction.
+        // Keep this alias expansion in the UI bridge, not the solver kernel.
+        const symmetricPonPair = route === 3 && op.length === 3 &&
+            op[0] === 0 && op[1] >= 1 && op[1] <= 5 && op[1] === op[2];
+        let engineMove = move;
+        if (command === 1 && symmetricPonPair && move != null) {
+            if (move[1] === 2) engineMove = [move[0], 0];
+            else if (move[1] === 3 && move[0] >= 1 && move[0] <= 5)
+                engineMove = [move[0] - 1, 1];
+        }
         const e = await engine();
         const data = new Uint8Array(94 + op.length);
         data.set([command,route,rule,group,code,selector,target,atLeast ? 1 : 0,mask],0);
@@ -91,13 +102,29 @@ window.nazoPlayer = {
         data.set(board,13);
         data[91] = op.length;
         data.set(op,92);
-        data.set(move ?? [255,0],92+op.length);
+        data.set(engineMove ?? [255,0],92+op.length);
         new Uint8Array(e.memory.buffer,e.input_ptr(),data.length).set(data);
         const n = e.execute(data.length);
         const len = n >= 0 ? n : -n-1;
         const text = new TextDecoder().decode(new Uint8Array(e.memory.buffer,e.output_ptr(),len));
         if (n < 0) throw new Error(text || "Rust engine failure");
-        return JSON.parse(text);
+        const result = JSON.parse(text);
+        if (command === 0 && symmetricPonPair && Array.isArray(result.moves)) {
+            const aliases = [];
+            for (const m of result.moves) {
+                if (m == null) continue;
+                if (m[1] === 0) aliases.push([m[0], 2]);
+                else if (m[1] === 1 && m[0] < 5) aliases.push([m[0] + 1, 3]);
+            }
+            const keys = new Set(result.moves.filter(m => m != null).map(m => m.join(',')));
+            for (const alias of aliases) {
+                if (!keys.has(alias.join(','))) {
+                    result.moves.push(alias);
+                    keys.add(alias.join(','));
+                }
+            }
+        }
+        return result;
     },
     focusPlay() { document.getElementById("play-panel")?.scrollIntoView({block:"start"}); document.querySelector("#play-panel .board")?.focus({preventScroll:true}); },
     openHelp(dialog, playing) {

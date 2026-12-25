@@ -112,6 +112,39 @@ with sync_playwright() as p:
         for _ in range(4):
             page.keyboard.press("ArrowUp");valid(page,True)
         page.close()
+        # Pon! uses canonical moves for equal-color pairs. The player must
+        # accept both axis orientations including a downward green pair in
+        # the empty fifth column, with the reported board after turn one.
+        reported=[0]*78
+        for col,values in ((1,[1,2,1,2,1,2,1,1]),(2,[2,1,2,1,6,1,2,1]),(3,[1,1,2,1,2,1])):
+            for y,c in enumerate(values):reported[y*6+col]=c
+        page=browser.new_page();load(page,reported,"gg gr",route=3)
+        for _ in range(2):page.keyboard.press("ArrowRight")
+        page.keyboard.press("ArrowUp");page.keyboard.press("ArrowUp")
+        valid(page,True)
+        expect(page.locator(".board .cell[data-cell-pos='10']:has(.ghost-axis)")).to_have_count(1)
+        page.keyboard.press("ArrowDown")
+        expect(page.locator(".spawn-space")).to_have_attribute("data-spawn-step","1")
+        expect(page.locator(".board .cell[data-cell-pos='4']>.puyo:not(.ghost)")).to_have_count(1)
+        expect(page.locator(".board .cell[data-cell-pos='10']>.puyo:not(.ghost)")).to_have_count(1)
+        page.get_by_role("button",name="1手戻る",exact=True).click()
+        expect(page.locator(".spawn-space")).to_have_attribute("data-spawn-step","0")
+        valid(page,True)
+        expect(page.locator(".board .cell[data-cell-pos='10']:has(.ghost-axis)")).to_have_count(1)
+        page.get_by_role("button",name="1手進む",exact=True).click()
+        expect(page.locator(".spawn-space")).to_have_attribute("data-spawn-step","1")
+        page.close()
+        for water in (False,True):
+            page=browser.new_page();load(page,[0]*78,"gg gr",route=3,water=water)
+            for _ in range(4):page.keyboard.press("ArrowUp");valid(page,True)
+            page.keyboard.press("z") # left-facing axis, canonical right from previous column
+            valid(page,True)
+            for _ in range(2):page.keyboard.press("ArrowLeft")
+            valid(page,False);unchanged(page)
+            page.keyboard.press("ArrowRight");valid(page,True)
+            page.keyboard.press("ArrowDown")
+            expect(page.locator(".spawn-space")).to_have_attribute("data-spawn-step","1")
+            page.close()
         # PuyoPark's three-puyo group keeps its pivot visible at each edge.
         page=browser.new_page();load(page,[0]*78,"H:r.gg H:r.gg",route=6)
         for _ in range(3):page.keyboard.press("ArrowRight")
