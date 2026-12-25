@@ -402,7 +402,7 @@ else
     async Task SelectColumn(int column)
     {
         if(!CanSelect)return;
-        selectedColumn=Math.Clamp(column,0,5);await FocusBoard();await Preview();
+        selectedColumn=PlayAnimation.ClampColumn(spec.Route,ops[index],column,selectedDirection);await FocusBoard();await Preview();
     }
     void EraseCell(int pos){if(!playing&&!busy){var b=(int[])spec.Board.Clone();b[pos]=0;Change(spec with {Board=b});}}
     void Clear()=>Change(spec with {Board=new int[78]});
@@ -463,6 +463,7 @@ else
                 &&moves.Any(m=>m is not null&&m.SequenceEqual(recorded)))
             {selectedColumn=recorded[0];selectedDirection=recorded[1];}
             else {selectedColumn=Math.Clamp(selectedColumn,0,5);selectedDirection%=DirectionCount;}
+            if(MovableOperation)selectedColumn=PlayAnimation.ClampColumn(spec.Route,ops[index],selectedColumn,selectedDirection);
             if(moves.Length==0)status="配置できる場所がありません。";
             await Preview();
         }
@@ -471,7 +472,7 @@ else
     async Task Move(int delta)
     {
         if(!CanSelect)return;
-        selectedColumn=Math.Clamp(selectedColumn+delta,0,5);
+        selectedColumn=PlayAnimation.ClampColumn(spec.Route,ops[index],selectedColumn+delta,selectedDirection);
         await FocusBoard();await Preview();
     }
     async Task Rotate(int delta)
@@ -479,7 +480,7 @@ else
         if(!CanSelect)return;
         int n=DirectionCount;
         selectedDirection=(selectedDirection+delta+n)%n;
-        selectedColumn=PlayAnimation.WallKickColumn(spec.Route,ops[index],selectedColumn,selectedDirection);
+        selectedColumn=PlayAnimation.ClampColumn(spec.Route,ops[index],selectedColumn,selectedDirection);
         await FocusBoard();await Preview();
     }
     async Task Preview()

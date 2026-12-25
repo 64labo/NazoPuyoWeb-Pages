@@ -93,16 +93,21 @@ public static class PlayAnimation
         return valid?cells:new int[12];
     }
 
-    // UI-only wall kick on rotation. Use the physical geometry, not the
-    // engine's legal landing list: an obstructed column must still remain
-    // selectable, with its invalid ghost. Big Fever only changes colour.
-    public static int WallKickColumn(int route,int[] op,int column,int direction)
+    // Keep the entire operating piece inside the field horizontally. This
+    // is independent of landing legality: an obstructed in-bounds column
+    // remains selectable and shows its invalid ghost. On rotation, the same
+    // geometry constraint provides the wall kick; big Fever changes color.
+    public static int ClampColumn(int route,int[] op,int column,int direction)
     {
-        if(column is not (0 or 5))return column;
-        if(route is 1 or 5&&op.Length==5&&op.Skip(1).Distinct().Count()==1)return column;
+        column=Math.Clamp(column,0,5);
         if(Spawn(route,op,column,direction).Any(c=>c!=0))return column;
-        int inward=column==0?1:4;
-        return Spawn(route,op,inward,direction).Any(c=>c!=0)?inward:column;
+        for(int distance=1;distance<6;distance++)
+        {
+            int left=column-distance,right=column+distance;
+            if(left>=0&&Spawn(route,op,left,direction).Any(c=>c!=0))return left;
+            if(right<6&&Spawn(route,op,right,direction).Any(c=>c!=0))return right;
+        }
+        return column;
     }
 
     // The physical two-row geometry is unchanged for settling and ghost
