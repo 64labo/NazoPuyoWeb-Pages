@@ -8,6 +8,10 @@
 {
     <main class="studio" role="status">共有された問題を読み込み中…</main>
 }
+else if(PostedPuzzleFragment is not null&&!playing)
+{
+    <main class="studio" role="alert">問題の読み込みに失敗しました。@status</main>
+}
 else
 {
 <main class="studio">
@@ -177,7 +181,7 @@ else
                     <button @onclick="Undo" disabled="@(busy||manualResult is not null||index==0)">1手戻る</button>
                     <button @onclick="Redo" disabled="@(busy||manualResult is not null||index>=history.Count-1)">1手進む</button>
                     <button @onclick="Restart" disabled="@(busy||manualResult is not null)">最初から</button>
-                    <button @onclick="Edit" disabled="@(busy||manualResult is not null)">編集へ</button>
+                    @if(PostedPuzzleFragment is null){<button @onclick="Edit" disabled="@(busy||manualResult is not null)">編集へ</button>}
                 </div>
             }
             <p class="status" role="status">@status</p>
@@ -275,6 +279,9 @@ else
 }
 
 @code {
+    // A posted puzzle is read-only and uses the exact same engine and UI.
+    [Parameter] public string? PostedPuzzleFragment {get;set;}
+    [Parameter] public EventCallback OnPostedPuzzleSolved {get;set;}
     PuzzleSpec spec=PuzzleSpec.New(4);
     string input="",status="盤面のぷよを選んで配置してください。";
     string? share,cardShare,ruleNotice;
@@ -348,7 +355,7 @@ else
     bool LegalSelection=>moves.Any(m=>m is not null&&m[0]==selectedColumn&&m[1]==selectedDirection);
     protected override void OnInitialized()
     {
-        var fragment=new Uri(Nav.Uri).Fragment;
+        var fragment=PostedPuzzleFragment??new Uri(Nav.Uri).Fragment;
         if(fragment.StartsWith("#p="))
         {
             try{spec=PuzzleSpec.FromFragment(fragment);openShared=true;status="共有URLから問題を復元しました。";}catch(Exception e){status=e.Message;}
@@ -369,7 +376,7 @@ else
         return c is >=1 and <=5 && pos/6<12 && x is >=0 and <6 && y is >=0 and <12 && ShownBoard[y*6+x]==c;
     }
     void Change(PuzzleSpec next){
-        if(!playing&&!busy){
+        if(PostedPuzzleFragment is null&&!playing&&!busy){
             if(spec.Route<4&&next.Route>=4)ruleNotice="編集で拡張ルールに切り替わりました。取込元と判定が異なる場合があります。";
             spec=next;share=null;cardShare=null;
         }
@@ -404,7 +411,7 @@ else
         if(!CanSelect)return;
         selectedColumn=PlayAnimation.ClampColumn(spec.Route,ops[index],column,selectedDirection);await FocusBoard();await Preview();
     }
-    void EraseCell(int pos){if(!playing&&!busy){var b=(int[])spec.Board.Clone();b[pos]=0;Change(spec with {Board=b});}}
+    void EraseCell(int pos){if(PostedPuzzleFragment is null&&!playing&&!busy){var b=(int[])spec.Board.Clone();b[pos]=0;Change(spec with {Board=b});}}
     void Clear()=>Change(spec with {Board=new int[78]});
     void Import()
     {
@@ -619,6 +626,7 @@ else
         index++;ApplySnapshot();
         status=won?"クリアしました！":dead?"ゲームオーバー":index>=ops.Length?"操作列終了・条件未達成":$"{lastChains}連鎖";
         await LoadMoves();
+        if(won&&PostedPuzzleFragment is not null)await OnPostedPuzzleSolved.InvokeAsync();
     }
     static bool SameSnapshot(Snapshot a,Snapshot b)=>
         a.Mask==b.Mask&&a.Count==b.Count&&a.Chains==b.Chains&&a.Dead==b.Dead&&a.Won==b.Won
@@ -636,7 +644,7 @@ else
         if(recorded.Move is { } move){selectedColumn=move[0];selectedDirection=move[1];}
         await PlayTurn(recorded.Move,recorded);
     }
-    void Edit(){if(!busy&&manualResult is null){playing=false;preview=null;previewRevision++;status="問題を編集できます。";}}
+    void Edit(){if(PostedPuzzleFragment is null&&!busy&&manualResult is null){playing=false;preview=null;previewRevision++;status="問題を編集できます。";}}
     async Task KeyDown(KeyboardEventArgs e)
     {
         if(!playing||busy||e.CtrlKey||e.MetaKey||e.AltKey||e.ShiftKey)return;
