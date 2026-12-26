@@ -11,7 +11,7 @@ internal static class CompactShare
     const byte Garbage=250,Wait=251,Rotate=252,Cross=253;
     static string Base64Url(byte[] bytes)=>Convert.ToBase64String(bytes).TrimEnd('=').Replace('+','-').Replace('/','_');
     // CRC-16/CCITT-FALSE detects accidental corruption/truncation, not authentication.
-    static ushort Crc(ReadOnlySpan<byte> bytes)
+    internal static ushort Crc(ReadOnlySpan<byte> bytes)
     {
         ushort crc=0xffff;
         foreach(byte b in bytes){

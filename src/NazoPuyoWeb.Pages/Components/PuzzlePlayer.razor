@@ -179,6 +179,23 @@ else
                     <button @onclick="Restart" disabled="@(busy||manualResult is not null)">最初から</button>
                     <button @onclick="Edit" disabled="@(busy||manualResult is not null)">編集へ</button>
                 </div>
+                <div class="row actions">
+                    @if(autoplay){<button @onclick="()=>autoplay=false">一時停止</button>}
+                    else if(index+1<history.Count)
+                    {
+                        <button class="primary" @onclick="RunReplay" disabled="@(busy||manualResult is not null||animationSpeed==4)">連続再生</button>
+                    }
+                    <button @onclick="ShareMoves" disabled="@(busy||manualResult is not null||index==0)">操作付きURL作成</button>
+                </div>
+                @if(reorderedUrl is not null)
+                {
+                    <a href="@reorderedUrl" target="_blank" rel="noopener">@reorderedLabel</a>
+                }
+                @if(replayUrl is not null)
+                {
+                    <label>操作付きURL<input readonly value="@replayUrl" onfocus="this.select()" /></label>
+                    <a href="@replayUrl" target="_blank" rel="noopener">別タブで手順を開く</a>
+                }
             }
             <p class="status" role="status">@status</p>
                 </div>
@@ -322,6 +339,7 @@ else
         if(firstRender&&openShared)
         {
             await Start();
+            if(playing&&pendingReplay is not null)await RestoreReplay(pendingReplay);
             openShared=false;focusShared=playing;
             StateHasChanged();
             return;
@@ -351,7 +369,7 @@ else
         var fragment=new Uri(Nav.Uri).Fragment;
         if(fragment.StartsWith("#p="))
         {
-            try{spec=PuzzleSpec.FromFragment(fragment);openShared=true;status="共有URLから問題を復元しました。";}catch(Exception e){status=e.Message;}
+            try{ReadLink(fragment);}catch(Exception e){status=e.Message;}
         }
     }
     async Task FocusBoard()
@@ -406,11 +424,141 @@ else
     }
     void EraseCell(int pos){if(!playing&&!busy){var b=(int[])spec.Board.Clone();b[pos]=0;Change(spec with {Board=b});}}
     void Clear()=>Change(spec with {Board=new int[78]});
-    void Import()
+    async Task Import()
     {
         if(busy)return;
-        try{var next=PuzzleImport.Import(input);playing=false;spec=next;share=null;cardShare=null;ruleNotice=null;status="問題を読み込みました。";}catch(Exception e){status="読込エラー："+e.Message;}
+        try{
+            var raw=input.Trim();
+            var fragment=Uri.TryCreate(raw,UriKind.Absolute,out var uri)&&uri.Scheme is "http" or "https"
+                ?uri.Fragment:raw;
+            if(fragment.StartsWith("#p=")&&fragment.Contains("&m="))
+            {
+                ReadLink(fragment,true);
+                share=null;cardShare=null;ruleNotice=null;
+                await Start();
+                if(playing&&pendingReplay is not null)await RestoreReplay(pendingReplay);
+                return;
+            }
+            var next=PuzzleImport.Import(input);playing=false;spec=next;share=null;cardShare=null;ruleNotice=null;status="問題を読み込みました。";}catch(Exception e){status="読込エラー："+e.Message;}
     }
+    // One symbol per committed turn. Reserve five directions for Fever.
+    const string MoveAlphabet="0123456789ABCDEFGHIJKLMNOPQRST";
+    const string ReplaySeparator="&m=1.";
+    string? pendingReplay, replayUrl, reorderedUrl, reorderedLabel;
+    bool autoplay;
+
+    static string WithMoves(string problem,string movesText)
+    {
+        var data=problem+ReplaySeparator+movesText;
+        var crc=CompactShare.Crc(System.Text.Encoding.ASCII.GetBytes(data));
+        return $"{data}.{crc:x4}";
+    }
+
+    void ReadLink(string fragment,bool startNow=false)
+    {
+        if(fragment.Length>33032)throw new FormatException("共有URLが長すぎます。");
+        var parts=fragment.Split("&m=",StringSplitOptions.None);
+        var next=PuzzleSpec.FromFragment(parts[0]);
+        string? replay=null;
+        if(parts.Length!=1)
+        {
+            if(parts.Length!=2||!parts[0].StartsWith("#p=v2.")||parts[1].Length>263)
+                throw new FormatException("操作付きURLが不正です。");
+            var fields=parts[1].Split('.');
+            if(fields.Length!=3||fields[1].Length<1||fields[1].Length>next.ParseOperations().Length||
+                fields[1].Any(c=>c!='-'&&!MoveAlphabet.Contains(c))||
+                WithMoves(parts[0],fields[1])!=fragment)
+                throw new FormatException("操作付きURLが不正です。");
+            replay=fields[1];
+        }
+        spec=next;pendingReplay=replay;openShared=!startNow;
+        status="共有URLから問題を復元しました。";
+    }
+
+    async Task<List<Snapshot>> ValidateReplay(string text,bool suggestSwap)
+    {
+        var restored=new List<Snapshot>{history[0]};
+        foreach(var ch in text)
+        {
+            var prev=restored[^1];
+            int n=MoveAlphabet.IndexOf(ch);
+            int[]? move=ch=='-'?null:[n/5,n%5];
+            var op=ops[restored.Count-1];
+            if(prev.Won||prev.Dead)throw new FormatException("終了後の操作が含まれています。");
+            var valid=await Engine.Run(0,spec,prev.Board,op,mask:prev.Mask,count:prev.Count);
+            if(valid.Moves is null||
+                !valid.Moves.Any(m=>move is null?m is null:m is not null&&m.SequenceEqual(move)))
+            {
+                int k=restored.Count;
+                if(suggestSwap&&k<text.Length&&op[0]==0&&op.SequenceEqual(ops[k])&&text[k-1]!=text[k])
+                {
+                    // Never silently substitute another procedure for the shared one.
+                    var alternative=text[..(k-1)]+text[k]+text[k-1]+text[(k+1)..];
+                    try
+                    {
+                        var candidate=await ValidateReplay(alternative,false);
+                        if(candidate[^1].Won)
+                        {
+                            reorderedUrl=Nav.BaseUri+WithMoves(spec.ShareFragment(),alternative);
+                            reorderedLabel=$"{k}手目と{k+1}手目を交換したクリア手順を開く";
+                        }
+                    }
+                    catch(FormatException) { }
+                }
+                throw new FormatException($"{restored.Count}手目を再現できません。");
+            }
+            var turn=await Engine.Run(1,spec,prev.Board,op,move,prev.Mask,prev.Count);
+            restored.Add(ResultSnapshot(turn,move));
+        }
+        return restored;
+    }
+
+    async Task RestoreReplay(string text)
+    {
+        busy=true;
+        try
+        {
+            history=await ValidateReplay(text,true);
+            await RestartCore();
+            status=$"{text.Length}手を読み込みました。「連続再生」または「1手進む」で確認できます。";
+        }
+        catch(Exception e){status="操作の復元に失敗しました。"+e.Message;}
+        finally{pendingReplay=null;busy=false;}
+    }
+
+    async Task ShareMoves()
+    {
+        if(busy||index==0||manualResult is not null)return;
+        busy=true;
+        try
+        {
+            var text=new string(history.Skip(1).Take(index).Select(s=>
+                s.Move is { } m?MoveAlphabet[5*m[0]+m[1]]:'-').ToArray());
+            var fragment=WithMoves(spec.ShareFragment(),text);
+            replayUrl=await JS.InvokeAsync<string>("nazoPlayer.share",fragment);
+            status=$"{index}手を含むURLを作成しました。";
+        }
+        catch(Exception e){status=e.Message;}
+        finally{busy=false;}
+    }
+
+    async Task RunReplay()
+    {
+        if(autoplay||busy||manualResult is not null||animationSpeed==4)return;
+        autoplay=true;
+        try
+        {
+            while(autoplay&&index+1<history.Count&&playing&&!won&&!dead)
+            {
+                int before=index;
+                await Redo();
+                if(index==before||manualResult is not null)break;
+                StateHasChanged();
+            }
+        }
+        finally{autoplay=false;}
+    }
+
     async Task Share()
     {
         if(busy)return;busy=true;
@@ -438,13 +586,13 @@ else
     async Task Start()
     {
         if(busy)return;busy=true;
-        try{spec.Validate();ops=spec.ParseOperations();playing=true;history=[new((int[])spec.Board.Clone(),0,0,0,false,false)];await RestartCore();await JS.InvokeVoidAsync("nazoPlayer.focusPlay");}
+        try{spec.Validate();reorderedUrl=null;ops=spec.ParseOperations();playing=true;history=[new((int[])spec.Board.Clone(),0,0,0,false,false)];await RestartCore();await JS.InvokeVoidAsync("nazoPlayer.focusPlay");}
         catch(Exception e){playing=false;status=e.Message;}finally{busy=false;}
     }
     async Task Restart(){if(busy||manualResult is not null)return;busy=true;try{await FocusBoard();await RestartCore();}finally{busy=false;}}
     async Task RestartCore()
     {
-        index=0;ApplySnapshot();status="配置を選び、設置してください。";await LoadMoves();
+        replayUrl=null;index=0;ApplySnapshot();status="配置を選び、設置してください。";await LoadMoves();
     }
     void ApplySnapshot()
     {
@@ -616,7 +764,7 @@ else
             if(history.Count>index+1)history.RemoveRange(index+1,history.Count-index-1);
             history.Add(next);
         }
-        index++;ApplySnapshot();
+        replayUrl=null;index++;ApplySnapshot();
         status=won?"クリアしました！":dead?"ゲームオーバー":index>=ops.Length?"操作列終了・条件未達成":$"{lastChains}連鎖";
         await LoadMoves();
     }
@@ -624,7 +772,7 @@ else
         a.Mask==b.Mask&&a.Count==b.Count&&a.Chains==b.Chains&&a.Dead==b.Dead&&a.Won==b.Won
         &&a.Board.SequenceEqual(b.Board)
         &&(a.Move is null?b.Move is null:b.Move is not null&&a.Move.SequenceEqual(b.Move));
-    async Task Undo(){if(index>0&&!busy&&manualResult is null){busy=true;try{await FocusBoard();index--;ApplySnapshot();status="1手戻りました。";await LoadMoves();}finally{busy=false;}}}
+    async Task Undo(){if(index>0&&!busy&&manualResult is null){busy=true;try{await FocusBoard();replayUrl=null;index--;ApplySnapshot();status="1手戻りました。";await LoadMoves();}finally{busy=false;}}}
     async Task Redo()
     {
         if(index>=history.Count-1||busy||manualResult is not null||!playing||won||dead||index>=ops.Length)return;
