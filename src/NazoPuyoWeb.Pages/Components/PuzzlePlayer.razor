@@ -573,11 +573,20 @@ else
         if(busy||manualResult is not null||!playing||won||dead||index>=ops.Length)return;
         int[]? move=moves.Any(m=>m is null)?null:LegalSelection?[selectedColumn,selectedDirection]:null;
         if(move is null&&!moves.Any(m=>m is null))return;
+        await PlayTurn(move);
+    }
+    // A forward-history operation must replay its recorded move through the
+    // same display stages as a fresh placement. Guard the recorded snapshot
+    // before displaying anything so redo never silently branches history.
+    async Task PlayTurn(int[]? move,Snapshot? recorded=null)
+    {
         busy=true;preview=null;previewRevision++;
         try
         {
             await FocusBoard();
             var result=await Engine.Run(1,spec,board,ops[index],move,mask,count);
+            if(recorded is not null&&!SameSnapshot(recorded,ResultSnapshot(result,move)))
+                throw new InvalidOperationException("記録した手を再現できませんでした。");
             string token=RulePresentation.Tokens(spec)[index];
             if(animationSpeed==4)
             {
@@ -594,12 +603,14 @@ else
             else await ShowFrames(result,token,move);
             await CommitTurn(result,move);
         }
-        catch(Exception e){ClearManual();ApplySnapshot();status=e.Message;}
+        catch(Exception e){ClearManual();ApplySnapshot();status=e.Message;await LoadMoves();}
         finally{busy=false;}
     }
+    static Snapshot ResultSnapshot(EngineResult result,int[]? move)=>
+        new(result.Board,result.Mask,result.Count,result.Chains,result.Dead,result.Won,move);
     async Task CommitTurn(EngineResult result,int[]? move)
     {
-        var next=new Snapshot(result.Board,result.Mask,result.Count,result.Chains,result.Dead,result.Won,move);
+        var next=ResultSnapshot(result,move);
         if(index+1>=history.Count||!SameSnapshot(history[index+1],next))
         {
             if(history.Count>index+1)history.RemoveRange(index+1,history.Count-index-1);
@@ -614,7 +625,17 @@ else
         &&a.Board.SequenceEqual(b.Board)
         &&(a.Move is null?b.Move is null:b.Move is not null&&a.Move.SequenceEqual(b.Move));
     async Task Undo(){if(index>0&&!busy&&manualResult is null){busy=true;try{await FocusBoard();index--;ApplySnapshot();status="1手戻りました。";await LoadMoves();}finally{busy=false;}}}
-    async Task Redo(){if(index<history.Count-1&&!busy&&manualResult is null){busy=true;try{await FocusBoard();index++;ApplySnapshot();status="1手進みました。";await LoadMoves();}finally{busy=false;}}}
+    async Task Redo()
+    {
+        if(index>=history.Count-1||busy||manualResult is not null||!playing||won||dead||index>=ops.Length)return;
+        var recorded=history[index+1];
+        // Use the history, not a selection the user may have moved since undo.
+        // Fixed operations (rotation, garbage, wait) have a null move.
+        if(!moves.Any(m=>recorded.Move is null?m is null:m is not null&&m.SequenceEqual(recorded.Move)))
+        {status="記録した手を再現できませんでした。";return;}
+        if(recorded.Move is { } move){selectedColumn=move[0];selectedDirection=move[1];}
+        await PlayTurn(recorded.Move,recorded);
+    }
     void Edit(){if(!busy&&manualResult is null){playing=false;preview=null;previewRevision++;status="問題を編集できます。";}}
     async Task KeyDown(KeyboardEventArgs e)
     {
